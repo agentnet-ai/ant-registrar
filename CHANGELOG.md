@@ -4,7 +4,27 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-- No unreleased changes documented yet.
+### ANR-002 — Registrar foundation
+
+- **Breaking:** `POST /nodes` and `POST /nodes/:id/state` require an owner-bound
+  registrar key (`Authorization: Bearer antrk_…`). The owner comes from the key.
+  Body owner fields are assertions only. Unauthenticated callers (currently
+  `ant-capsulizer`) receive `401` until they send a key.
+- **Breaking:** lifecycle transitions require `reason_code`. Disallowed and
+  same-state transitions return `409`. Another owner's node returns `404`.
+- Added the `Revoked` lifecycle state (terminal; also enforced by a DB trigger).
+- Issuance and transitions are transactional with their audit event. Audit rows
+  record owner, actor key id, prior/new state, reason code and reason. The DB
+  rejects UPDATE/DELETE on `audit_log`, DELETE on `nodes`, and node id/owner
+  changes.
+- Reproducible schema: migration `000` baseline, `004` lifecycle/audit, `005`
+  `registrar_keys`, plus `npm run db:migrate` runner (legacy `001` skipped when
+  already applied). All non-destructive.
+- Real test suite (`npm test`) replacing the placeholder. Opt-in live MySQL suite.
+- `npm run key:issue|key:list|key:revoke` operator CLI.
+- 5xx responses no longer echo internal error messages.
+- `reset:dev` is blocked in production and no longer passes the DB password on
+  the command line. `scripts/reset-dev.sql` is now tracked.
 
 ## [0.1.0] - YYYY-MM-DD
 

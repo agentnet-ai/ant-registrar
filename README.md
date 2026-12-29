@@ -34,10 +34,23 @@ npm install
 
 Run commands:
 
-- `npm run dev`
-- `npm start`
-- `npm run reset:dev`
-- `npm test`
+- `npm run db:migrate` — build or upgrade the schema (safe to re-run)
+- `npm run dev` / `npm start`
+- `npm test` — unit and HTTP tests (set `REGISTRAR_IT_DB=<name>_test` to add the live MySQL suite)
+- `npm run key:issue -- --owner-slug <slug> --label <text>` / `key:list` / `key:revoke -- <key_id>`
+- `npm run reset:dev` — dev only; blocked in production
+
+## Security model
+
+Node issuance (`POST /nodes`) and lifecycle changes (`POST /nodes/:id/state`)
+require an owner-bound registrar key (`Authorization: Bearer antrk_…`). The key,
+not the request body, decides the owner scope. Lifecycle is governed (Active,
+Inactive, Retired, Revoked; Revoked is terminal). Every change writes one
+append-only audit event in the same transaction. Read endpoints stay open for
+resolver identity lookups.
+
+See [`docs/REGISTRAR_FOUNDATION.md`](docs/REGISTRAR_FOUNDATION.md) and the ANS gap
+matrix in [`docs/ANS_REGISTRAR_GAPS.md`](docs/ANS_REGISTRAR_GAPS.md).
 
 ## Configuration
 

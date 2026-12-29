@@ -1,0 +1,45 @@
+# ANS Core v2.0 Registrar Gap Matrix
+
+Status after ANR-002 (2026-12-29). This service does **not** claim ANS Registrar
+conformance. The matrix shows how far the implementation goes.
+
+Legend: **Met** = implemented and tested · **Partial** · **Gap** = not implemented · **Deferred** = out of ANR-002 scope by decision.
+
+| § | Requirement | Status | Notes |
+|---|---|---|---|
+| 8.3 | Registrar accreditation; publicly verifiable status | **Deferred** | No accreditation model or public verification endpoint. |
+| 8.4 | IDs generated only by registrar systems; opaque, non-semantic | Met | UUIDv4; caller-supplied ids refused. |
+| 8.4 | No human-influenced identifier values | Met | `NODE_ID_NOT_ALLOWED`. |
+| 8.4 | Global uniqueness across all Registrars | Partial | UUIDv4 + primary key. There is no cross-registrar namespace or federation. |
+| 8.4 | No reuse or reassignment | Met | No delete path. A trigger blocks `id`/`owner_id` changes. |
+| 8.5 | Issue only within accredited scope | Partial | Owner-scoped keys. "Accredited scope" awaits 8.3. |
+| 8.5 | Not on behalf of unverified entities | Partial | Requires an operator-issued key and an `active` owner. There is no owner verification or KYC process and no owner-creation API. |
+| 8.5 | Delegated issuance must not relax requirements | Gap | No delegation model. |
+| 5.8 / 8.6 | Exactly one of Active, Inactive, Retired, Revoked | Met | Enum + governed transition table. |
+| 8.6 | Explicit, timestamped, auditable transitions | Met | Transactional audit row with prior/new state. |
+| 5.8 | Transitions performed by the issuing Registrar | Met | Only this service mutates state. |
+| 8.6 | Nodes never deleted | Met | No delete path; DB trigger. |
+| 8.7 | Mechanisms to revoke or retire | Met | `POST /nodes/:id/state`. |
+| 8.7 | Revocation includes timestamp, reason code, authority reference | Met | `reason_code` required; `actor_ref` = key id. |
+| 8.7 | Revocation must not erase history | Met | Lifecycle-only change; audit is append-only. |
+| 8.7 | Registrar-initiated revocation (e.g. against an owner's will) | Gap | Only the owning key can transition its nodes. There is no operator authority path. |
+| 8.7 | Immutable logs of issuance, transitions, revocations | Met | DB triggers block UPDATE/DELETE. TRUNCATE by a DBA is not prevented, and there is no tamper-evident hash chain or external anchoring. |
+| 8.7 | Immutable logs of merge/split actions | Gap | No merge/split operations exist. |
+| 8.7 | Logs retained for node lifetime; accessible for review | Partial | Never deleted by the app. Read via `GET /nodes/:id/audit` (unauthenticated, per node). No export or retention policy. |
+| 8.7 | Key issuance/revocation audited | Gap | `registrar_keys` keeps timestamps but there is no event log for credential lifecycle. |
+| 8.8 | No authority over Capsule content; no Resolver functions | Met | No capsule data or endpoints. |
+| 8.9 | Must not conceal lifecycle events | Met | Audit read endpoint. |
+| 8.9 | Must not privilege publishers/ontologies | Met | No allowlists. |
+| 8.10 | Node Policy create/retrieve/versioned update, append-only | **Deferred** | No Node Policy model. |
+| 11.5 / 11.7 | Registrar compliance claims and signaling | Gap | No `/conformance` endpoint. The resolver has one to model from. |
+| — | Scope / Execution Capsules | **Deferred** | Out of scope. |
+| — | Payment / economic integrations | **Deferred** | §8.10 forbids mandating them anyway. |
+
+## Known follow-ups outside this repository
+
+- `ant-capsulizer` must send a registrar key when issuing nodes. It receives
+  `401` until it does.
+- `ant-resolver-public` still issues its own nodes
+  (`/v1/publish/node-request`) and evaluates node lifecycle only on
+  `/v1/resolve/node` and only for Inactive/Retired. It needs updating to
+  recognise `Revoked` and, eventually, to delegate issuance here.

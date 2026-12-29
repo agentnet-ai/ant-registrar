@@ -7,22 +7,27 @@ Set up and run `ant-registrar` locally as the identity and lifecycle stage in th
 ## Prereqs
 
 - Node.js and npm
-- MySQL
-- Redis
+- MySQL 8
 
 ## Setup
 
 ```bash
 cp .env.example .env
 npm install
+npm run db:migrate
+npm run key:issue -- --owner-slug <owner> --label "<caller>"   # credential is printed once
 ```
 
 ## Run commands
 
 - `npm run dev`
 - `npm start`
-- `npm run reset:dev`
+- `npm run reset:dev` (dev only)
 - `npm test`
+- `npm run db:migrate`
+- `npm run key:issue` / `key:list` / `key:revoke`
+
+Mutations need `Authorization: Bearer antrk_…`; see `docs/REGISTRAR_FOUNDATION.md`.
 
 ## Typical local integration flow
 

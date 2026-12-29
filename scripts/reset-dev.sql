@@ -1,0 +1,20 @@
+-- reset-dev.sql — Truncate all data, preserve schema, re-seed canonical owner.
+-- FK-safe ordering: children first, then parents.
+
+SET FOREIGN_KEY_CHECKS = 0;
+
+TRUNCATE TABLE audit_log;
+TRUNCATE TABLE registrar_keys;
+TRUNCATE TABLE nodes;
+TRUNCATE TABLE owner_aliases;
+TRUNCATE TABLE owners;
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- Re-seed canonical owner
+INSERT INTO owners (owner_slug, display_name, status)
+VALUES ('ant-worker', 'ANT Worker', 'active');
+
+-- Re-seed canonical alias
+INSERT INTO owner_aliases (alias_slug, owner_id)
+SELECT 'ant-worker', owner_id FROM owners WHERE owner_slug = 'ant-worker' LIMIT 1;

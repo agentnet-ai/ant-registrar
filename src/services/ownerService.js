@@ -1,4 +1,4 @@
-const pool = require('../db');
+const db = require('../db');
 
 const DEFAULT_OWNER_SLUG = 'agentnet';
 const OWNER_SLUG_RE = /^[a-z][a-z0-9-]{1,63}$/;
@@ -48,7 +48,7 @@ const normalizeOwnerId = (input) => {
   return ownerId;
 };
 
-const resolveOwnerById = async (ownerId, execute = pool.execute.bind(pool)) => {
+const resolveOwnerById = async (ownerId, execute = db.execute) => {
   const normalizedOwnerId = normalizeOwnerId(ownerId);
   const [rows] = await execute(
     `SELECT owner_id, owner_slug, display_name, status FROM owners WHERE owner_id = ?`,
@@ -71,7 +71,7 @@ const resolveOwnerById = async (ownerId, execute = pool.execute.bind(pool)) => {
   };
 };
 
-const resolveOwner = async (ownerSlug, execute = pool.execute.bind(pool)) => {
+const resolveOwner = async (ownerSlug, execute = db.execute) => {
   const slug = normalizeOwnerSlug(ownerSlug);
   let ownerId;
   let resolvedVia = 'canonical';
@@ -114,12 +114,12 @@ const resolveOwner = async (ownerSlug, execute = pool.execute.bind(pool)) => {
   };
 };
 
-const resolveOwnerId = async (ownerSlug, execute = pool.execute.bind(pool)) => {
+const resolveOwnerId = async (ownerSlug, execute = db.execute) => {
   const { ownerId } = await resolveOwner(ownerSlug, execute);
   return ownerId;
 };
 
-const normalizeOwnerRef = async (ownerRef, execute = pool.execute.bind(pool)) => {
+const normalizeOwnerRef = async (ownerRef, execute = db.execute) => {
   const hasOwnerId = !isMissing(ownerRef?.ownerId);
   const hasOwnerSlug = !isMissing(ownerRef?.ownerSlug);
 

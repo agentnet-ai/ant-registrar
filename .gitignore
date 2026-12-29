@@ -78,3 +78,8 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
+
+# Schema is source, not a dump: keep migrations and the dev reset script tracked
+# despite the *.sql rule above.
+!migrations/*.sql
+!scripts/reset-dev.sql

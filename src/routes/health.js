@@ -1,11 +1,11 @@
 const { Router } = require('express');
-const pool = require('../db');
+const { execute } = require('../db');
 
 const router = Router();
 
 router.get('/', async (req, res) => {
   try {
-    await pool.execute('SELECT 1');
+    await execute('SELECT 1');
     res.json({
       status: 'ok',
       service: 'ant-registrar',

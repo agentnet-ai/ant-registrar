@@ -1,50 +1,43 @@
 const { Router } = require('express');
-const { issueNode, changeNodeState, getNode } = require('../services/nodeService');
+const { issueNode, transitionNode, getNode } = require('../services/nodeService');
 const { getNodeAuditLog } = require('../services/auditService');
+const authRegistrar = require('../middleware/authRegistrar');
+const { sendMappedError } = require('../utils/httpErrorMap');
 
 const router = Router();
 
-const VALID_STATES = ['Active', 'Inactive', 'Retired'];
+const ownerRefFrom = (body) => ({
+  ownerId: body?.ownerId ?? body?.owner_id,
+  ownerSlug: body?.ownerSlug ?? body?.owner_slug,
+});
 
-router.post('/', async (req, res) => {
+// Issue a node. Authenticated; the owner comes from the registrar key.
+router.post('/', authRegistrar, async (req, res) => {
   try {
-    const ownerRef = {
-      ownerId: req.body?.ownerId ?? req.body?.owner_id,
-      ownerSlug: req.body?.ownerSlug ?? req.body?.owner_slug,
-    };
-    const nodeId = await issueNode(ownerRef);
-    res.status(201).json({ nodeId });
+    const body = req.body || {};
+    const issued = await issueNode(req.registrarAuth, {
+      ownerRef: ownerRefFrom(body),
+      requestedNodeId: body.nodeId ?? body.node_id ?? body.id,
+    });
+    res.status(201).json(issued);
   } catch (err) {
-    if (
-      err.code === 'OWNER_SLUG_REQUIRED' ||
-      err.code === 'OWNER_SLUG_INVALID' ||
-      err.code === 'OWNER_ID_REQUIRED' ||
-      err.code === 'OWNER_ID_INVALID' ||
-      err.code === 'OWNER_REF_REQUIRED' ||
-      err.code === 'OWNER_REF_MISMATCH' ||
-      err.code === 'OWNER_NOT_FOUND'
-    ) {
-      return res.status(400).json({ error: err.message, code: err.code });
-    }
-    res.status(500).json({ error: 'Failed to issue node' });
+    sendMappedError(res, err);
   }
 });
 
-router.post('/:id/state', async (req, res) => {
+// Governed lifecycle transition. Authenticated and owner-scoped.
+router.post('/:id/state', authRegistrar, async (req, res) => {
   try {
-    const { state, reason } = req.body;
-
-    if (!VALID_STATES.includes(state)) {
-      return res.status(400).json({ error: 'Invalid state' });
-    }
-
-    await changeNodeState(req.params.id, state, reason);
-    res.json({ success: true });
+    const body = req.body || {};
+    const result = await transitionNode(req.registrarAuth, req.params.id, {
+      state: body.state,
+      reasonCode: body.reasonCode ?? body.reason_code,
+      reason: body.reason,
+      ownerRef: ownerRefFrom(body),
+    });
+    res.json({ success: true, ...result });
   } catch (err) {
-    if (err.code === 'NOT_FOUND') {
-      return res.status(404).json({ error: 'Node not found' });
-    }
-    res.status(500).json({ error: 'Failed to change node state' });
+    sendMappedError(res, err);
   }
 });
 
