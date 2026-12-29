@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### ANR-003 — authoritative lifecycle feed and propagation
+
+- Migration 006: `nodes.lifecycle_version` (1 at issuance, +1 per transition,
+  never decreasing); append-only, gapless, commit-ordered `lifecycle_events`
+  feed with `lifecycle_feed_head`; one-time `SNAPSHOT` backfill of existing
+  nodes; `lifecycle_subscriptions` with persisted delivery state.
+- Issuance and transitions append their feed event in the same transaction.
+- Signed push to subscribed resolvers after commit, with retry/backoff; the
+  resolver's ack becomes the delivery cursor.
+- `GET /v1/lifecycle/events`: authenticated feed read for reconciliation.
+- Identity API returns `lifecycleVersion`.
+- `npm run subscriber` operator CLI. Contract: `docs/LIFECYCLE_CONTRACT.md`.
+
 ### ANR-002R — audit read access boundary
 
 - `GET /nodes/:id/audit` now takes optional auth. Anonymous callers and other

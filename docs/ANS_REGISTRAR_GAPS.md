@@ -28,7 +28,7 @@ Legend: **Met** = implemented and tested · **Partial** · **Gap** = not impleme
 | 8.7 | Logs retained for node lifetime; accessible for review | Partial | Never deleted by the app. `GET /nodes/:id/audit`: lifecycle facts public; actor key id and free-text reason owner-only (ANR-002R). No export, reviewer role or retention policy. |
 | 8.7 | Key issuance/revocation audited | Gap | `registrar_keys` keeps timestamps but there is no event log for credential lifecycle. |
 | 8.8 | No authority over Capsule content; no Resolver functions | Met | No capsule data or endpoints. |
-| 8.9 | Must not conceal lifecycle events | Met | Audit read endpoint. |
+| 8.9 | Must not conceal lifecycle events | Met | Audit read endpoint; authenticated lifecycle feed with push to resolvers (ANR-003, `docs/LIFECYCLE_CONTRACT.md`). |
 | 8.9 | Must not privilege publishers/ontologies | Met | No allowlists. |
 | 8.10 | Node Policy create/retrieve/versioned update, append-only | **Deferred** | No Node Policy model. |
 | 11.5 / 11.7 | Registrar compliance claims and signaling | Gap | No `/conformance` endpoint. The resolver has one to model from. |
@@ -40,5 +40,11 @@ Legend: **Met** = implemented and tested · **Partial** · **Gap** = not impleme
 - ANR-002R (resolved): `ant-capsulizer` sends `REGISTRAR_API_KEY` (79ed55f).
   `ant-resolver-public` rejects Revoked nodes on node, capsule and query paths
   (3727594; its migration 012 must be applied for the capsule and query paths).
+- ANR-003 (resolved): revocation propagation. This registrar publishes a
+  versioned, gapless lifecycle feed and pushes it to subscribed resolvers;
+  `ant-resolver-public` and `ant-resolver-sandbox` mirror it and enforce it on
+  every resolution path (`docs/LIFECYCLE_CONTRACT.md`).
 - Still open: `ant-resolver-public` issues its own nodes
-  (`/v1/publish/node-request`) rather than delegating to this registrar.
+  (`/v1/publish/node-request`) rather than delegating to this registrar. Such
+  nodes now fail closed for payment (`LIFECYCLE_UNKNOWN`). Migration
+  recommendation: ant-resolver-public `docs/REGISTRAR_ISSUANCE_CONSOLIDATION.md`.

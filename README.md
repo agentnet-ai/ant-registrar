@@ -12,6 +12,8 @@ Org: https://github.com/agentnet-ai
 
 It is responsible for canonical owner identity, node registration, and lifecycle state management used by other components in the stack.
 
+It is the authority for node lifecycle (Active / Inactive / Retired / Revoked). Every change is versioned, written to an append-only feed, and pushed to subscribed resolvers, which also pull the feed to reconcile. See [docs/LIFECYCLE_CONTRACT.md](docs/LIFECYCLE_CONTRACT.md).
+
 In a local development environment, it typically runs alongside `ant-resolver` for identity lookup and policy checks, with `ant-capsulizer` and `ant-orchestrator` interacting through resolver workflows.
 
 ## Where it fits

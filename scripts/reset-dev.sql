@@ -8,6 +8,12 @@ TRUNCATE TABLE registrar_keys;
 TRUNCATE TABLE nodes;
 TRUNCATE TABLE owner_aliases;
 TRUNCATE TABLE owners;
+-- Lifecycle feed (migration 006). Subscriptions are kept but rewound; a
+-- subscribed resolver must also reset its own cursor (see
+-- docs/LIFECYCLE_CONTRACT.md, "Feed reset").
+TRUNCATE TABLE lifecycle_events;
+UPDATE lifecycle_feed_head SET last_seq = 0 WHERE id = 1;
+UPDATE lifecycle_subscriptions SET delivered_seq = 0, attempts = 0, next_attempt_at = NULL, last_error = NULL;
 
 SET FOREIGN_KEY_CHECKS = 1;
 

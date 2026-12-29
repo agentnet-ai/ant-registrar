@@ -19,7 +19,10 @@ const norm = (sql) => sql.replace(/\s+/g, ' ').trim();
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
 function createFakeDb() {
-  let state = { owners: [], owner_aliases: [], nodes: [], audit_log: [], registrar_keys: [], seq: 0 };
+  let state = {
+    owners: [], owner_aliases: [], nodes: [], audit_log: [], registrar_keys: [], seq: 0,
+    lifecycle_events: [], feed_head: 0, lifecycle_subscriptions: [],
+  };
   const statements = [];
   let pendingFailure = null;
   let unavailable = false;
@@ -86,16 +89,19 @@ function createFakeDb() {
     if (sql === "INSERT INTO nodes (id, owner_id, state, created_at) VALUES (?, ?, 'Active', NOW())") {
       const [id, owner_id] = params;
       if (state.nodes.some((n) => n.id === id)) throw Object.assign(new Error('dup'), { code: 'ER_DUP_ENTRY' });
-      state.nodes.push({ id, owner_id, state: 'Active', state_reason: null, created_at: new Date().toISOString(), state_changed_at: null });
+      state.nodes.push({ id, owner_id, state: 'Active', state_reason: null, created_at: new Date().toISOString(), state_changed_at: null, lifecycle_version: 1 });
       return [{ affectedRows: 1 }];
     }
-    if (sql === 'SELECT id, owner_id, state FROM nodes WHERE id = ? AND owner_id = ? FOR UPDATE') {
+    if (sql === 'SELECT id, owner_id, state, lifecycle_version FROM nodes WHERE id = ? AND owner_id = ? FOR UPDATE') {
       return [state.nodes.filter((n) => n.id === params[0] && Number(n.owner_id) === Number(params[1])).map(clone)];
     }
-    if (sql.startsWith('UPDATE nodes SET state = ?, state_reason = ?, state_changed_at = NOW() WHERE id = ? AND owner_id = ? AND state = ?')) {
-      const [newState, reason, id, owner, prior] = params;
+    if (sql.startsWith('UPDATE nodes SET state = ?, state_reason = ?, state_changed_at = NOW(), lifecycle_version = ? WHERE id = ? AND owner_id = ? AND state = ?')) {
+      const [newState, reason, version, id, owner, prior] = params;
       const n = state.nodes.find((r) => r.id === id && Number(r.owner_id) === Number(owner) && r.state === prior);
-      if (n) Object.assign(n, { state: newState, state_reason: reason, state_changed_at: new Date().toISOString() });
+      // Mirrors the migration 004/006 triggers.
+      if (n && n.state === 'Revoked' && newState !== 'Revoked') throw Object.assign(new Error('Revoked is terminal'), { code: 'ER_SIGNAL_EXCEPTION' });
+      if (n && version < n.lifecycle_version) throw Object.assign(new Error('lifecycle_version is monotonic'), { code: 'ER_SIGNAL_EXCEPTION' });
+      if (n) Object.assign(n, { state: newState, state_reason: reason, state_changed_at: new Date().toISOString(), lifecycle_version: version });
       return [{ affectedRows: n ? 1 : 0 }];
     }
     if (sql.startsWith('SELECT n.id,') && sql.includes('FROM nodes n JOIN owners o ON o.owner_id = n.owner_id')) {
@@ -115,6 +121,53 @@ function createFakeDb() {
     }
     if ((m = /^SELECT seq, event_type, .* FROM audit_log WHERE node_id = \? ORDER BY seq DESC LIMIT (\d+)$/.exec(sql))) {
       return [state.audit_log.filter((a) => a.node_id === params[0]).sort((a, b) => b.seq - a.seq).slice(0, Number(m[1])).map(clone)];
+    }
+
+    // ── lifecycle feed (migration 006) ──
+    if (/^SELECT last_seq FROM lifecycle_feed_head WHERE id = 1( FOR UPDATE)?$/.test(sql)) {
+      return [[{ last_seq: state.feed_head }]];
+    }
+    if (sql === 'UPDATE lifecycle_feed_head SET last_seq = ? WHERE id = 1') {
+      state.feed_head = Number(params[0]);
+      return [{ affectedRows: 1 }];
+    }
+    if (sql.startsWith('INSERT INTO lifecycle_events')) {
+      const [feed_seq, node_id, owner_id, event_type, prior_state, lifecycle_state, lifecycle_version, reason_code] = params;
+      if (state.lifecycle_events.some((e) => e.feed_seq === feed_seq || (e.node_id === node_id && e.lifecycle_version === lifecycle_version))) {
+        throw Object.assign(new Error('dup'), { code: 'ER_DUP_ENTRY' });
+      }
+      state.lifecycle_events.push({ feed_seq, node_id, owner_id, event_type, prior_state, lifecycle_state, lifecycle_version, reason_code, changed_at: new Date().toISOString() });
+      return [{ affectedRows: 1 }];
+    }
+    if (sql.startsWith('SELECT feed_seq, node_id, owner_id, event_type, prior_state, lifecycle_state, lifecycle_version, reason_code, changed_at FROM lifecycle_events WHERE feed_seq > ? AND feed_seq <= ? ORDER BY feed_seq ASC LIMIT ?')) {
+      const [after, head, limit] = params.map(Number);
+      return [state.lifecycle_events.filter((e) => e.feed_seq > after && e.feed_seq <= head).sort((a, b) => a.feed_seq - b.feed_seq).slice(0, limit).map(clone)];
+    }
+
+    // ── lifecycle_subscriptions ──
+    if (sql.startsWith("SELECT id, name, endpoint_url, secret_ref, delivered_seq, attempts FROM lifecycle_subscriptions WHERE status = 'active' AND (next_attempt_at IS NULL OR next_attempt_at <= NOW(3))")) {
+      const now = Date.now();
+      return [state.lifecycle_subscriptions.filter((r) => r.status === 'active' && (r.next_attempt_at == null || r.next_attempt_at <= now)).map(clone)];
+    }
+    if (sql === "SELECT id, secret_ref FROM lifecycle_subscriptions WHERE name = ? AND status = 'active' LIMIT 1") {
+      return [state.lifecycle_subscriptions.filter((r) => r.name === params[0] && r.status === 'active').map(clone)];
+    }
+    if (sql.startsWith('UPDATE lifecycle_subscriptions SET attempts = attempts + 1')) {
+      const [code, micros, id] = params;
+      const r = state.lifecycle_subscriptions.find((x) => x.id === id);
+      if (r) Object.assign(r, { attempts: r.attempts + 1, last_error: code, last_attempt_at: Date.now(), next_attempt_at: Date.now() + Number(micros) / 1000 });
+      return [{ affectedRows: r ? 1 : 0 }];
+    }
+    if (sql.startsWith('UPDATE lifecycle_subscriptions SET delivered_seq = ?, attempts = 0')) {
+      const [ack, id] = params;
+      const r = state.lifecycle_subscriptions.find((x) => x.id === id);
+      if (r) Object.assign(r, { delivered_seq: Number(ack), attempts: 0, next_attempt_at: null, last_error: null, last_success_at: Date.now() });
+      return [{ affectedRows: r ? 1 : 0 }];
+    }
+    if (sql === 'UPDATE lifecycle_subscriptions SET last_pull_at = NOW(3) WHERE id = ?') {
+      const r = state.lifecycle_subscriptions.find((x) => x.id === params[0]);
+      if (r) r.last_pull_at = Date.now();
+      return [{ affectedRows: r ? 1 : 0 }];
     }
 
     throw new Error(`fakeDb: unrecognized SQL: ${sql}`);
@@ -147,6 +200,11 @@ function createFakeDb() {
     setUnavailable(v) { unavailable = v; },
     addOwner(owner_id, owner_slug, status = 'active') {
       state.owners.push({ owner_id, owner_slug, display_name: owner_slug, status });
+    },
+    addSubscription({ name, endpoint_url, secret_ref, status = 'active', delivered_seq = 0 }) {
+      const id = state.lifecycle_subscriptions.length + 1;
+      state.lifecycle_subscriptions.push({ id, name, endpoint_url, secret_ref, status, delivered_seq, attempts: 0, next_attempt_at: null, last_error: null, last_success_at: null, last_pull_at: null });
+      return id;
     },
     addAlias(alias_slug, owner_id) {
       state.owner_aliases.push({ alias_slug, owner_id, status: 'active' });

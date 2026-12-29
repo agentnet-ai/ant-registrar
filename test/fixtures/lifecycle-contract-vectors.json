@@ -1,0 +1,32 @@
+{
+  "contract": "ans-node-lifecycle/1",
+  "description": "SHARED CONTRACT FIXTURE (ANR-003). Byte-identical in ant-registrar, ant-resolver-public and ant-resolver-sandbox under test/fixtures/. The registrar tests 'states' and 'transitions'; resolvers test 'states', 'mirror' and 'combine'. See ant-registrar docs/LIFECYCLE_CONTRACT.md.",
+  "states": ["Active", "Inactive", "Retired", "Revoked"],
+  "terminal": ["Revoked"],
+  "transitions": {
+    "Active": ["Inactive", "Retired", "Revoked"],
+    "Inactive": ["Active", "Retired", "Revoked"],
+    "Retired": ["Revoked"],
+    "Revoked": []
+  },
+  "mirror": [
+    { "name": "first fact is applied", "apply": [["Active", 1]], "expect": ["Active", 1] },
+    { "name": "newer version replaces", "apply": [["Active", 1], ["Inactive", 2]], "expect": ["Inactive", 2] },
+    { "name": "duplicate is a no-op", "apply": [["Active", 1], ["Inactive", 2], ["Inactive", 2]], "expect": ["Inactive", 2] },
+    { "name": "out-of-order older event is ignored", "apply": [["Retired", 3], ["Active", 1], ["Inactive", 2]], "expect": ["Retired", 3] },
+    { "name": "revocation is terminal", "apply": [["Revoked", 4], ["Active", 5]], "expect": ["Revoked", 4] },
+    { "name": "stale replay cannot reactivate", "apply": [["Active", 1], ["Revoked", 2], ["Active", 1], ["Inactive", 9]], "expect": ["Revoked", 2] },
+    { "name": "revocation applies even when its version is not newer", "apply": [["Active", 7], ["Revoked", 3]], "expect": ["Revoked", 7] },
+    { "name": "unversioned snapshot fills an empty slot only", "apply": [[ "Inactive", null ], ["Active", 1]], "expect": ["Active", 1] },
+    { "name": "unversioned snapshot does not override a versioned fact", "apply": [["Active", 2], ["Inactive", null]], "expect": ["Active", 2] },
+    { "name": "unknown state is rejected", "apply": [["Active", 1], ["Suspended", 9]], "expect": ["Active", 1] }
+  ],
+  "combine": [
+    { "name": "nothing known", "candidates": [], "expect": null },
+    { "name": "revoked in any source wins", "candidates": [["Active", 9], ["Revoked", null]], "expect": "Revoked" },
+    { "name": "higher version wins", "candidates": [["Inactive", 2], ["Active", 5]], "expect": "Active" },
+    { "name": "versioned beats unversioned", "candidates": [["Inactive", null], ["Retired", 1]], "expect": "Retired" },
+    { "name": "tie keeps the preferred source", "candidates": [["Inactive", 3], ["Active", 3]], "expect": "Inactive" },
+    { "name": "out-of-vocabulary fails closed", "candidates": [["Active", 1], ["", null]], "expect": "" }
+  ]
+}

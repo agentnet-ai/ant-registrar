@@ -95,9 +95,14 @@ test('live MySQL: migration baseline, upgrade path and integrity triggers', { sk
       const second = await runMigrations(c);
       assert.equal(second.find((r) => r.file.includes('001_')).status, 'skipped');
       const [tables] = await c.query('SHOW TABLES');
-      assert.deepEqual(tables.map((r) => Object.values(r)[0]).sort(), ['audit_log', 'nodes', 'owner_aliases', 'owners', 'registrar_keys']);
+      assert.deepEqual(tables.map((r) => Object.values(r)[0]).sort(), [
+        'audit_log', 'lifecycle_events', 'lifecycle_feed_head', 'lifecycle_subscriptions',
+        'nodes', 'owner_aliases', 'owners', 'registrar_keys',
+      ]);
       const [triggers] = await c.query('SHOW TRIGGERS');
-      assert.equal(triggers.length, 4);
+      assert.equal(triggers.length, 6);
+      const [[head]] = await c.query('SELECT last_seq FROM lifecycle_feed_head WHERE id = 1');
+      assert.equal(Number(head.last_seq), 0);
     } finally {
       await c.end();
     }
@@ -118,6 +123,14 @@ test('live MySQL: migration baseline, upgrade path and integrity triggers', { sk
       assert.deepEqual(after, before);
       const [[legacy]] = await c.query('SELECT COUNT(*) AS n FROM audit_log WHERE actor_type IS NULL AND seq IS NOT NULL');
       assert.equal(Number(legacy.n), 2, 'legacy events kept, sequenced, unattributed');
+      // ANR-003: every existing node is in the feed exactly once, as a v1 SNAPSHOT,
+      // even though migrations ran twice.
+      const [snap] = await c.query('SELECT feed_seq, node_id, event_type, lifecycle_state, lifecycle_version FROM lifecycle_events ORDER BY feed_seq');
+      assert.deepEqual(snap.map((r) => [Number(r.feed_seq), r.event_type, r.lifecycle_state, r.lifecycle_version]).map((r) => r.slice(1)).sort(),
+        [['SNAPSHOT', 'Active', 1], ['SNAPSHOT', 'Retired', 1]]);
+      assert.deepEqual(snap.map((r) => Number(r.feed_seq)), [1, 2]);
+      const [[head]] = await c.query('SELECT last_seq FROM lifecycle_feed_head WHERE id = 1');
+      assert.equal(Number(head.last_seq), 2);
     } finally {
       await c.end();
     }
@@ -137,6 +150,16 @@ test('live MySQL: migration baseline, upgrade path and integrity triggers', { sk
       await blocked(c, "UPDATE nodes SET state = 'Active' WHERE id = '11111111-1111-4111-8111-111111111111'");
       await blocked(c, "UPDATE nodes SET state = 'Inactive' WHERE id = '11111111-1111-4111-8111-111111111111'");
       assert.equal(await count(c, 'audit_log'), 2);
+      // ANR-003 feed guards.
+      await blocked(c, 'UPDATE lifecycle_events SET lifecycle_state = "Active"');
+      await blocked(c, 'DELETE FROM lifecycle_events');
+      await c.query("UPDATE nodes SET lifecycle_version = 3 WHERE id = '22222222-2222-4222-8222-222222222222'");
+      await blocked(c, "UPDATE nodes SET lifecycle_version = 2 WHERE id = '22222222-2222-4222-8222-222222222222'");
+      await assert.rejects(c.query(
+        "INSERT INTO lifecycle_events (feed_seq, node_id, owner_id, event_type, lifecycle_state, lifecycle_version, changed_at) " +
+        "VALUES (99, '22222222-2222-4222-8222-222222222222', 1, 'X', 'Active', 1, NOW(3))"),
+        (e) => e.code === 'ER_DUP_ENTRY', 'one event per node version');
+      assert.equal(await count(c, 'lifecycle_events'), 2);
     } finally {
       await c.end();
     }
@@ -195,6 +218,35 @@ test('live MySQL: migration baseline, upgrade path and integrity triggers', { sk
 
       const audit = await call('GET', `/nodes/${id}/audit`);
       assert.equal(audit.body.events[0].eventType, 'REVOKED');
+
+      // ANR-003: the feed recorded issuance + revocation after the 2 legacy snapshots.
+      const [feedRows] = await pool.query('SELECT feed_seq, event_type, lifecycle_state, lifecycle_version FROM lifecycle_events WHERE node_id = ? ORDER BY feed_seq', [id]);
+      assert.deepEqual(feedRows.map((r) => [Number(r.feed_seq), r.event_type, r.lifecycle_state, r.lifecycle_version]),
+        [[3, 'ISSUED', 'Active', 1], [4, 'REVOKED', 'Revoked', 2]]);
+
+      // Concurrent writers across many nodes: the feed stays gapless, unique,
+      // commit-ordered, and every node's versions are 1..n in seq order.
+      const keyC = await keys.issueKey(q, { ownerSlug: 'rival', label: 'it' });
+      const ids = [];
+      for (let i = 0; i < 12; i += 1) ids.push((await call('POST', '/nodes', {}, keyC.credential)).body.nodeId);
+      const plan = ['Inactive', 'Active', 'Retired', 'Revoked', 'Active'];
+      const results = await Promise.all(ids.flatMap((nid) => plan.map((state) =>
+        call('POST', `/nodes/${nid}/state`, { state, reason_code: 'concurrency_test' }, keyC.credential))));
+      for (const r of results) assert.ok([200, 409].includes(r.status), JSON.stringify(r.body));
+      const [all] = await pool.query('SELECT feed_seq, node_id, lifecycle_state, lifecycle_version FROM lifecycle_events ORDER BY feed_seq');
+      assert.deepEqual(all.map((r) => Number(r.feed_seq)), all.map((_, i) => i + 1), 'gapless');
+      const [[headRow]] = await pool.query('SELECT last_seq FROM lifecycle_feed_head WHERE id = 1');
+      assert.equal(Number(headRow.last_seq), all.length);
+      const ok = results.filter((r) => r.status === 200).length;
+      assert.equal(all.length, 4 + 12 + ok, 'exactly one event per committed change');
+      for (const nid of ids) {
+        const mine = all.filter((r) => r.node_id === nid);
+        assert.deepEqual(mine.map((r) => r.lifecycle_version), mine.map((_, i) => i + 1), `versions of ${nid}`);
+        const [[n]] = await pool.query('SELECT state, lifecycle_version FROM nodes WHERE id = ?', [nid]);
+        assert.deepEqual([n.state, n.lifecycle_version], [mine.at(-1).lifecycle_state, mine.at(-1).lifecycle_version]);
+        const revokedAt = mine.findIndex((r) => r.lifecycle_state === 'Revoked');
+        if (revokedAt >= 0) assert.equal(revokedAt, mine.length - 1, 'nothing after Revoked');
+      }
     } finally {
       await new Promise((r) => server.close(r));
       db.setPool(null);

@@ -2,6 +2,8 @@ const { generateNodeId } = require('../utils/idGenerator');
 const { appendEvent, EVENT_ISSUED, EVENT_STATE_CHANGE, EVENT_REVOKED } = require('./auditService');
 const { normalizeOwnerRef } = require('./ownerService');
 const { assertTransition, isState, normalizeReason, STATES } = require('./lifecycle');
+const { appendLifecycleEvent } = require('./lifecycleFeed');
+const notifier = require('./lifecycleNotifier');
 const db = require('../db');
 
 const fail = (code, message) => {
@@ -80,8 +82,12 @@ const issueNode = async (auth, { ownerRef, requestedNodeId } = {}) => {
       newState: 'Active',
       payload: { ownerSlug: auth.ownerSlug, state: 'Active' },
     });
+    await appendLifecycleEvent(conn, {
+      nodeId, ownerId: auth.ownerId, eventType: EVENT_ISSUED, state: 'Active', version: 1,
+    });
   });
-  return { nodeId, ownerId: auth.ownerId, ownerSlug: auth.ownerSlug, state: 'Active' };
+  notifier.kick();
+  return { nodeId, ownerId: auth.ownerId, ownerSlug: auth.ownerSlug, state: 'Active', lifecycleVersion: 1 };
 };
 
 /**
@@ -93,13 +99,14 @@ const transitionNode = async (auth, nodeId, { state, reasonCode, reason, ownerRe
   const why = normalizeReason(reasonCode, reason);
   await assertOwnerScope(auth, ownerRef);
 
-  return withTransaction(async (conn) => {
+  const result = await withTransaction(async (conn) => {
     const [rows] = await conn.execute(
-      `SELECT id, owner_id, state FROM nodes WHERE id = ? AND owner_id = ? FOR UPDATE`,
+      `SELECT id, owner_id, state, lifecycle_version FROM nodes WHERE id = ? AND owner_id = ? FOR UPDATE`,
       [nodeId, auth.ownerId],
     );
     if (rows.length === 0) throw fail('NODE_NOT_FOUND', 'Node not found');
     const priorState = rows[0].state;
+    const version = Number(rows[0].lifecycle_version || 1) + 1;
 
     assertTransition(priorState, state);
     if (state === 'Active') assertOwnerActive(auth);
@@ -107,9 +114,9 @@ const transitionNode = async (auth, nodeId, { state, reasonCode, reason, ownerRe
     // state_reason is publicly readable (GET /nodes/:id), so it holds the
     // machine reason code only; free text stays in the owner-visible audit.
     const [result] = await conn.execute(
-      `UPDATE nodes SET state = ?, state_reason = ?, state_changed_at = NOW()
+      `UPDATE nodes SET state = ?, state_reason = ?, state_changed_at = NOW(), lifecycle_version = ?
         WHERE id = ? AND owner_id = ? AND state = ?`,
-      [state, why.reasonCode, nodeId, auth.ownerId, priorState],
+      [state, why.reasonCode, version, nodeId, auth.ownerId, priorState],
     );
     if (!result || result.affectedRows !== 1) {
       throw fail('TRANSITION_CONFLICT', 'node state changed concurrently; retry');
@@ -124,13 +131,26 @@ const transitionNode = async (auth, nodeId, { state, reasonCode, reason, ownerRe
       reasonCode: why.reasonCode,
       reason: why.reason,
     });
-    return { nodeId, priorState, state, reasonCode: why.reasonCode };
+    await appendLifecycleEvent(conn, {
+      nodeId,
+      ownerId: auth.ownerId,
+      eventType: state === 'Revoked' ? EVENT_REVOKED : EVENT_STATE_CHANGE,
+      priorState,
+      state,
+      version,
+      reasonCode: why.reasonCode,
+    });
+    return { nodeId, priorState, state, reasonCode: why.reasonCode, lifecycleVersion: version };
   });
+  // After COMMIT only: a resolver must never learn of a change that could
+  // still roll back. Delivery failures are retried by the notifier.
+  notifier.kick();
+  return result;
 };
 
 const getNode = async (nodeId) => {
   const [rows] = await db.execute(
-    `SELECT n.id, n.state, n.state_reason, n.created_at, n.state_changed_at,
+    `SELECT n.id, n.state, n.state_reason, n.created_at, n.state_changed_at, n.lifecycle_version,
             o.owner_slug
      FROM nodes n
      JOIN owners o ON o.owner_id = n.owner_id
@@ -149,6 +169,7 @@ const getNode = async (nodeId) => {
     nodeId: row.id,
     ownerSlug: row.owner_slug,
     state: row.state,
+    lifecycleVersion: row.lifecycle_version == null ? null : Number(row.lifecycle_version),
     stateReason: row.state_reason || null,
     createdAt: new Date(row.created_at).toISOString(),
     stateChangedAt: row.state_changed_at
@@ -159,7 +180,7 @@ const getNode = async (nodeId) => {
 
 const getNodeIdentity = async (nodeId) => {
   const [rows] = await db.execute(
-    `SELECT n.id, n.owner_id, n.state, n.created_at, n.state_changed_at,
+    `SELECT n.id, n.owner_id, n.state, n.created_at, n.state_changed_at, n.lifecycle_version,
             o.owner_slug
      FROM nodes n
      JOIN owners o ON o.owner_id = n.owner_id
@@ -179,6 +200,7 @@ const getNodeIdentity = async (nodeId) => {
     ownerId: row.owner_id,
     ownerSlug: row.owner_slug,
     lifecycleState: row.state || null,
+    lifecycleVersion: row.lifecycle_version == null ? null : Number(row.lifecycle_version),
     createdAt: new Date(row.created_at).toISOString(),
     updatedAt: row.state_changed_at
       ? new Date(row.state_changed_at).toISOString()
@@ -191,7 +213,7 @@ const getNodeIdentities = async (nodeIds) => {
   const placeholders = unique.map(() => '?').join(',');
 
   const [rows] = await db.getPool().query(
-    `SELECT n.id, n.owner_id, n.state, n.created_at, n.state_changed_at,
+    `SELECT n.id, n.owner_id, n.state, n.created_at, n.state_changed_at, n.lifecycle_version,
             o.owner_slug
      FROM nodes n
      JOIN owners o ON o.owner_id = n.owner_id
@@ -206,6 +228,7 @@ const getNodeIdentities = async (nodeIds) => {
       ownerId: row.owner_id,
       ownerSlug: row.owner_slug,
       lifecycleState: row.state || null,
+      lifecycleVersion: row.lifecycle_version == null ? null : Number(row.lifecycle_version),
       createdAt: new Date(row.created_at).toISOString(),
       updatedAt: row.state_changed_at
         ? new Date(row.state_changed_at).toISOString()
