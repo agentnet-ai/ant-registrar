@@ -1,0 +1,94 @@
+{
+  "run_date": "2026-12-29",
+  "databases": "local dev ant_registrar / ant_resolver (loopback)",
+  "subscription": "resolver-public-dev",
+  "checks": [
+    {
+      "name": "initial reconciliation: resolver cursor reached registrar head; mirror populated",
+      "ok": true,
+      "detail": "head=98 mirror=98 in 21 ms"
+    },
+    {
+      "name": "registrar push delivery acknowledged through head (persisted delivery cursor)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dev owner ant-worker bound to its Registrar principal",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "push: issuance reached the resolver mirror",
+      "ok": true,
+      "detail": "5.3 ms"
+    },
+    {
+      "name": "smoke node capsule resolves while Active",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reconciliation: change made while resolver was down recovered after restart",
+      "ok": true,
+      "detail": "push attempts while down=1 (UNREACHABLE); recovered 0 ms after restart"
+    },
+    {
+      "name": "Inactive behavior unchanged: capsule still resolves",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "revocation pushed and enforced on the capsule path",
+      "ok": true,
+      "detail": "10.9 ms after registrar response (6.1 ms request)"
+    },
+    {
+      "name": "revoked smoke node absent from query (incl. historical)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "status: revoked \u2192 LIFECYCLE_REVOKED, not discoverable",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "registrar refuses reactivation of the revoked node",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "known Active node with current feed \u2192 payment authorized",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "node unknown to the registrar \u2192 LIFECYCLE_UNKNOWN (discovery unchanged)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "registrar unreachable past max staleness (60 s) \u2192 LIFECYCLE_STALE; discovery unchanged",
+      "ok": true,
+      "detail": "stale after 61 s without registrar"
+    },
+    {
+      "name": "registrar back \u2192 feed current \u2192 authorized again",
+      "ok": true,
+      "detail": "14.7 s"
+    },
+    {
+      "name": "subscription settled: registrar head = delivered = resolver applied",
+      "ok": true,
+      "detail": "{\"head\":101,\"applied\":101,\"delivered\":101}"
+    }
+  ],
+  "measurements": {
+    "dev_revocation_ack_to_denied_ms": 10.9
+  },
+  "added_records": {
+    "smoke_node_id": "0ab0d819-7117-433a-b9cb-958ab1740979",
+    "smoke_key": "revoked"
+  }
+}

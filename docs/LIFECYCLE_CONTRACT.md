@@ -194,3 +194,29 @@ Byte-identical across the repositories that use them; change together:
 Cross-service validation scripts and the measured results are in
 `e2e/lifecycle/`. The `ownerId` carried by feed events is the Registrar's
 owner ID, which is canonical (`docs/OWNER_IDENTITY_DECISION.md`).
+
+## Local development subscription
+
+Configured 2026-12-29 for `ant-resolver-public` (subscription
+`resolver-public-dev`). Secrets live only in git-ignored `.env` files
+(mode 600) and are never printed:
+
+1. Generate one random secret (>= 32 chars). Put it in this repo's `.env` as
+   `LIFECYCLE_SECRET_RESOLVER_PUBLIC_DEV`, and in ant-resolver-public's
+   `.env` as `REGISTRAR_LIFECYCLE_SECRET`, together with
+   `REGISTRAR_LIFECYCLE_SUBSCRIPTION=resolver-public-dev` and
+   `REGISTRAR_BASE_URL=http://127.0.0.1:4002`.
+2. `npm run subscriber -- --add --name resolver-public-dev --url
+   http://127.0.0.1:5175/v1/registrar/lifecycle-events --secret-ref
+   LIFECYCLE_SECRET_RESOLVER_PUBLIC_DEV`
+3. Bind resolver owners to Registrar principals:
+   `node scripts/owner-principal.js --bind --owner-id <id>` (ant-resolver-public).
+
+Verification: `e2e/lifecycle/dev-subscription-verify.js`. Results:
+`e2e/lifecycle/results/dev-subscription-results.json` (16/16; push, restart
+reconciliation, revocation enforcement, unknown and stale fail closed). It
+adds one labeled smoke node (left Revoked) and one smoke key (revoked).
+
+`ant-resolver-sandbox` is deliberately **not** subscribed. Its `.env` targets
+a remote/tunneled database that this setup does not change.
+
