@@ -1,6 +1,6 @@
 const { Router } = require('express');
-const { issueNode, transitionNode, getNode } = require('../services/nodeService');
-const { getNodeAuditLog } = require('../services/auditService');
+const { issueNode, transitionNode, getNode, getNodeIdentity } = require('../services/nodeService');
+const { getNodeAuditLog, publicAuditView } = require('../services/auditService');
 const authRegistrar = require('../middleware/authRegistrar');
 const { sendMappedError } = require('../utils/httpErrorMap');
 
@@ -53,19 +53,27 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-router.get('/:id/audit', async (req, res) => {
+// Audit read (ANS §8.7 accessible for review, §8.9 no concealment).
+// Lifecycle facts are public: event type, time, prior/new state, reason code.
+// The acting key id, the free-text reason and the raw payload are returned
+// only to a key of the node's own owner (see docs/REGISTRAR_FOUNDATION.md).
+router.get('/:id/audit', authRegistrar.optional, async (req, res) => {
   try {
-    await getNode(req.params.id);
+    const node = await getNodeIdentity(req.params.id);
     const parsed = parseInt(req.query.limit || '50', 10);
     const limit = Math.min(Math.max(Number.isNaN(parsed) ? 50 : parsed, 1), 200);
     const events = await getNodeAuditLog(req.params.id, limit);
-    res.json({ nodeId: req.params.id, events });
+    const isOwner = Boolean(req.registrarAuth) && Number(req.registrarAuth.ownerId) === Number(node.ownerId);
+    res.json({
+      nodeId: req.params.id,
+      visibility: isOwner ? 'owner' : 'public',
+      events: isOwner ? events : events.map(publicAuditView),
+    });
   } catch (err) {
-    if (err.code === 'NOT_FOUND') {
+    if (err.code === 'NODE_NOT_FOUND') {
       return res.status(404).json({ error: 'Node not found' });
     }
-    console.error('GET /nodes/:id/audit error:', err.message, err.stack);
-    res.status(500).json({ error: 'Failed to fetch audit log' });
+    sendMappedError(res, err);
   }
 });
 

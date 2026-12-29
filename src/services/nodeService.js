@@ -104,10 +104,12 @@ const transitionNode = async (auth, nodeId, { state, reasonCode, reason, ownerRe
     assertTransition(priorState, state);
     if (state === 'Active') assertOwnerActive(auth);
 
+    // state_reason is publicly readable (GET /nodes/:id), so it holds the
+    // machine reason code only; free text stays in the owner-visible audit.
     const [result] = await conn.execute(
       `UPDATE nodes SET state = ?, state_reason = ?, state_changed_at = NOW()
         WHERE id = ? AND owner_id = ? AND state = ?`,
-      [state, why.reason || why.reasonCode, nodeId, auth.ownerId, priorState],
+      [state, why.reasonCode, nodeId, auth.ownerId, priorState],
     );
     if (!result || result.affectedRows !== 1) {
       throw fail('TRANSITION_CONFLICT', 'node state changed concurrently; retry');

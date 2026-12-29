@@ -29,24 +29,38 @@ function unauthorized(res) {
   });
 }
 
-async function authRegistrar(req, res, next) {
-  const credential = bearerToken(req.headers.authorization);
-  if (!credential) return unauthorized(res);
+// required=true: a valid key is mandatory (mutations).
+// required=false: no Authorization header proceeds anonymously
+// (req.registrarAuth = null); a credential that IS presented must be valid,
+// so a bad key is never silently downgraded to the anonymous view.
+function makeAuth({ required }) {
+  return async function registrarAuth(req, res, next) {
+    const header = req.headers.authorization;
+    if (!required && (header === undefined || String(header).trim() === '')) {
+      req.registrarAuth = null;
+      return next();
+    }
+    const credential = bearerToken(header);
+    if (!credential) return unauthorized(res);
 
-  let auth;
-  try {
-    auth = await authenticate((sql, params) => db.getPool().query(sql, params), credential);
-  } catch (err) {
-    console.error('[auth] registrar authentication unavailable:', err.code || err.message);
-    return res.status(503).json({
-      error: 'Registrar authentication is temporarily unavailable',
-      code: 'REGISTRAR_AUTH_UNAVAILABLE',
-    });
-  }
-  if (!auth) return unauthorized(res);
+    let auth;
+    try {
+      auth = await authenticate((sql, params) => db.getPool().query(sql, params), credential);
+    } catch (err) {
+      console.error('[auth] registrar authentication unavailable:', err.code || err.message);
+      return res.status(503).json({
+        error: 'Registrar authentication is temporarily unavailable',
+        code: 'REGISTRAR_AUTH_UNAVAILABLE',
+      });
+    }
+    if (!auth) return unauthorized(res);
 
-  req.registrarAuth = auth;
-  return next();
+    req.registrarAuth = auth;
+    return next();
+  };
 }
+
+const authRegistrar = makeAuth({ required: true });
+authRegistrar.optional = makeAuth({ required: false });
 
 module.exports = authRegistrar;

@@ -19,7 +19,7 @@ separate service.
 | POST | `/nodes` | registrar key | Issue an opaque Node for the key's owner |
 | POST | `/nodes/:id/state` | registrar key | Governed lifecycle transition |
 | GET | `/nodes/:id` | none | Node record |
-| GET | `/nodes/:id/audit` | none | Audit events, newest first (`?limit=1..200`) |
+| GET | `/nodes/:id/audit` | optional | Audit events, newest first (`?limit=1..200`); public view, or full view for the node owner's key |
 | GET | `/v1/nodes/:nodeId`, POST `/v1/nodes/batch` | none | Identity API used by resolvers |
 | GET | `/v1/owners/:slug`, `/v1/owners/id/:id` | none | Owner lookup |
 | GET | `/health` | none | DB connectivity |
@@ -105,6 +105,27 @@ transaction**. If the audit write fails, the change is rolled back.
 | `prior_state`, `new_state` | lifecycle transition |
 | `reason_code`, `reason` | required code, optional text |
 | `event_payload` | JSON copy of the above (backward compatible) |
+
+### Audit read access boundary (ANR-002R)
+
+ANS requires audit logs to be accessible for compliance review (§8.7) and
+forbids concealing revocation or lifecycle events (§8.9). The *facts* are
+therefore public. Two fields are owner-only:
+
+| Field | Anonymous / other owner | Node owner's key |
+|---|---|---|
+| `seq`, `eventType`, `timestamp`, `priorState`, `newState`, `reasonCode` | yes | yes |
+| `actor` (`registrar_key` + `key_id`) | **no**: credential metadata (key inventory, which key acted) | yes |
+| `reason` (free text), `ownerId`, `payload` | **no**: owner-supplied text may hold incident or personal data | yes |
+
+- Responses carry `visibility: "public" | "owner"`. A presented credential that
+  is invalid gets `401` rather than silently falling back to the public view.
+- `nodes.state_reason`, returned publicly by `GET /nodes/:id` as `stateReason`,
+  now stores the `reason_code` only. The free text lives in the owner-visible
+  audit.
+- Resolvers are unaffected: identity lookups use `/v1/nodes/*` and
+  `/v1/owners/*`, which remain unauthenticated and unchanged.
+- An operator reads the full log directly from the database.
 
 The database rejects `UPDATE` and `DELETE` on `audit_log`, `DELETE` on `nodes`,
 and any change of a node's `id` or `owner_id` (triggers in migration 004).

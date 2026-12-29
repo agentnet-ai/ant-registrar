@@ -79,7 +79,7 @@ test('credentials never appear in responses or in SQL parameters', async () => {
   }
 });
 
-test('read endpoints remain unauthenticated (resolver identity contract)', async () => {
+test('read endpoints remain unauthenticated (resolver identity contract; audit read is public-redacted)', async () => {
   const issued = await h.call('POST', '/nodes', { body: {}, token: h.keyA.credential });
   const id = issued.body.nodeId;
   assert.equal((await h.call('GET', `/nodes/${id}`)).status, 200);

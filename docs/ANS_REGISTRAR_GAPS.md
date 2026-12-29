@@ -25,7 +25,7 @@ Legend: **Met** = implemented and tested · **Partial** · **Gap** = not impleme
 | 8.7 | Registrar-initiated revocation (e.g. against an owner's will) | Gap | Only the owning key can transition its nodes. There is no operator authority path. |
 | 8.7 | Immutable logs of issuance, transitions, revocations | Met | DB triggers block UPDATE/DELETE. TRUNCATE by a DBA is not prevented, and there is no tamper-evident hash chain or external anchoring. |
 | 8.7 | Immutable logs of merge/split actions | Gap | No merge/split operations exist. |
-| 8.7 | Logs retained for node lifetime; accessible for review | Partial | Never deleted by the app. Read via `GET /nodes/:id/audit` (unauthenticated, per node). No export or retention policy. |
+| 8.7 | Logs retained for node lifetime; accessible for review | Partial | Never deleted by the app. `GET /nodes/:id/audit`: lifecycle facts public; actor key id and free-text reason owner-only (ANR-002R). No export, reviewer role or retention policy. |
 | 8.7 | Key issuance/revocation audited | Gap | `registrar_keys` keeps timestamps but there is no event log for credential lifecycle. |
 | 8.8 | No authority over Capsule content; no Resolver functions | Met | No capsule data or endpoints. |
 | 8.9 | Must not conceal lifecycle events | Met | Audit read endpoint. |
@@ -37,9 +37,8 @@ Legend: **Met** = implemented and tested · **Partial** · **Gap** = not impleme
 
 ## Known follow-ups outside this repository
 
-- `ant-capsulizer` must send a registrar key when issuing nodes. It receives
-  `401` until it does.
-- `ant-resolver-public` still issues its own nodes
-  (`/v1/publish/node-request`) and evaluates node lifecycle only on
-  `/v1/resolve/node` and only for Inactive/Retired. It needs updating to
-  recognise `Revoked` and, eventually, to delegate issuance here.
+- ANR-002R (resolved): `ant-capsulizer` sends `REGISTRAR_API_KEY` (79ed55f).
+  `ant-resolver-public` rejects Revoked nodes on node, capsule and query paths
+  (3727594; its migration 012 must be applied for the capsule and query paths).
+- Still open: `ant-resolver-public` issues its own nodes
+  (`/v1/publish/node-request`) rather than delegating to this registrar.

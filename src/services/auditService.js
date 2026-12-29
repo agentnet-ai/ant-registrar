@@ -88,4 +88,22 @@ async function getNodeAuditLog(nodeId, limit = 50) {
   });
 }
 
-module.exports = { appendEvent, getNodeAuditLog, EVENT_ISSUED, EVENT_STATE_CHANGE, EVENT_REVOKED };
+/**
+ * Public view of an audit event: lifecycle facts only. Omits the acting key id
+ * (credential metadata), the free-text reason and the raw payload, which may
+ * carry owner-supplied text. For pre-004 events the lifecycle state is taken
+ * from the legacy payload when present.
+ */
+function publicAuditView(event) {
+  const legacy = event.payload || {};
+  return {
+    seq: event.seq,
+    eventType: event.eventType,
+    timestamp: event.timestamp,
+    priorState: event.priorState,
+    newState: event.newState || legacy.newState || legacy.state || null,
+    reasonCode: event.reasonCode,
+  };
+}
+
+module.exports = { appendEvent, getNodeAuditLog, publicAuditView, EVENT_ISSUED, EVENT_STATE_CHANGE, EVENT_REVOKED };

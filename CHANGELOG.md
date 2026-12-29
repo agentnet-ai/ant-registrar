@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### ANR-002R — audit read access boundary
+
+- `GET /nodes/:id/audit` now takes optional auth. Anonymous callers and other
+  owners get lifecycle facts only (`visibility: "public"`). The node owner's
+  key also sees the acting key id, free-text reason and payload. An invalid
+  presented credential is `401`.
+- `nodes.state_reason` (public `stateReason`) stores the reason code only.
+- Identity endpoints used by resolvers are unchanged.
+
 ### ANR-002 — Registrar foundation
 
 - **Breaking:** `POST /nodes` and `POST /nodes/:id/state` require an owner-bound

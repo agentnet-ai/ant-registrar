@@ -63,19 +63,61 @@ test('if the audit write fails, a revocation is rolled back', async () => {
   assert.equal(h.fake.state.audit_log.filter((a) => a.node_id === id).length, 1);
 });
 
-test('audit read returns structured fields newest-first by sequence', async () => {
+test('owner audit read returns full structured fields newest-first by sequence', async () => {
   const id = await issue();
-  await move(id, 'Inactive', 'maintenance');
-  const res = await h.call('GET', `/nodes/${id}/audit`);
+  await move(id, 'Inactive', 'maintenance', 'planned window');
+  const res = await h.call('GET', `/nodes/${id}/audit`, { token: h.keyA.credential });
   assert.equal(res.status, 200);
+  assert.equal(res.body.visibility, 'owner');
   const [latest, first] = res.body.events;
   assert.ok(latest.seq > first.seq);
   assert.deepEqual(
-    { e: latest.eventType, p: latest.priorState, n: latest.newState, r: latest.reasonCode, a: latest.actor },
-    { e: 'STATE_CHANGE', p: 'Active', n: 'Inactive', r: 'maintenance', a: { type: 'registrar_key', ref: h.keyA.keyId } },
+    { e: latest.eventType, p: latest.priorState, n: latest.newState, r: latest.reasonCode, t: latest.reason, a: latest.actor },
+    { e: 'STATE_CHANGE', p: 'Active', n: 'Inactive', r: 'maintenance', t: 'planned window', a: { type: 'registrar_key', ref: h.keyA.keyId } },
   );
   assert.equal(first.eventType, 'ISSUED');
   assert.ok(first.payload && first.payload.ownerSlug === 'ant-worker', 'legacy payload field kept');
+});
+
+test('public audit read keeps lifecycle facts and omits actor key id, free-text reason and payload', async () => {
+  const id = await issue();
+  await move(id, 'Revoked', 'key_compromise', 'contact jane@example.com re: incident 4411');
+  for (const token of [undefined, h.keyB.credential]) {   // anonymous, and another owner's valid key
+    const res = await h.call('GET', `/nodes/${id}/audit`, { token });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.visibility, 'public');
+    const text = JSON.stringify(res.body);
+    for (const secret of [h.keyA.keyId, h.keyB.keyId, 'jane@example.com', 'incident 4411']) {
+      assert.ok(!text.includes(secret), `public view must not include ${secret}`);
+    }
+    const [revoked, issued] = res.body.events;
+    assert.deepEqual(revoked, { seq: revoked.seq, eventType: 'REVOKED', timestamp: revoked.timestamp, priorState: 'Active', newState: 'Revoked', reasonCode: 'key_compromise' });
+    assert.equal(issued.newState, 'Active');
+  }
+});
+
+test('an invalid credential on the audit read is 401, not a silent downgrade', async () => {
+  const id = await issue();
+  const res = await h.call('GET', `/nodes/${id}/audit`, { token: 'antrk_bogus' });
+  assert.equal(res.status, 401);
+});
+
+test('audit read of an unknown node is 404', async () => {
+  const res = await h.call('GET', '/nodes/00000000-0000-4000-8000-000000000000/audit');
+  assert.equal(res.status, 404);
+});
+
+test('public view derives lifecycle state for legacy (pre-004) events from their payload only', () => {
+  const legacy = { seq: 3, eventType: 'STATE_CHANGE', timestamp: 't', priorState: null, newState: null, reasonCode: null, reason: null, actor: null, payload: { newState: 'Retired', reason: 'free text' } };
+  assert.deepEqual(audit.publicAuditView(legacy), { seq: 3, eventType: 'STATE_CHANGE', timestamp: 't', priorState: null, newState: 'Retired', reasonCode: null });
+});
+
+test('the public node record carries the reason code, never the free-text reason', async () => {
+  const id = await issue();
+  await move(id, 'Inactive', 'maintenance', 'private note');
+  const res = await h.call('GET', `/nodes/${id}`);
+  assert.equal(res.body.stateReason, 'maintenance');
+  assert.ok(!JSON.stringify(res.body).includes('private note'));
 });
 
 test('an unattributed event is refused', async () => {
@@ -84,7 +126,7 @@ test('an unattributed event is refused', async () => {
 });
 
 test('the audit service exposes no way to change or remove events', () => {
-  assert.deepEqual(Object.keys(audit).filter((k) => typeof audit[k] === 'function').sort(), ['appendEvent', 'getNodeAuditLog']);
+  assert.deepEqual(Object.keys(audit).filter((k) => typeof audit[k] === 'function').sort(), ['appendEvent', 'getNodeAuditLog', 'publicAuditView']);
 });
 
 test('no application code issues UPDATE/DELETE on audit_log or DELETE on nodes', () => {
