@@ -87,7 +87,14 @@ const issueNode = async (auth, { ownerRef, requestedNodeId } = {}) => {
     });
   });
   notifier.kick();
-  return { nodeId, ownerId: auth.ownerId, ownerSlug: auth.ownerSlug, state: 'Active', lifecycleVersion: 1 };
+  return {
+    nodeId,
+    ownerId: auth.ownerId,
+    ownerSlug: auth.ownerSlug,
+    ownerPrincipalId: auth.ownerPrincipalId || null,
+    state: 'Active',
+    lifecycleVersion: 1,
+  };
 };
 
 /**
@@ -151,7 +158,7 @@ const transitionNode = async (auth, nodeId, { state, reasonCode, reason, ownerRe
 const getNode = async (nodeId) => {
   const [rows] = await db.execute(
     `SELECT n.id, n.state, n.state_reason, n.created_at, n.state_changed_at, n.lifecycle_version,
-            o.owner_slug
+            o.owner_slug, o.owner_principal_id
      FROM nodes n
      JOIN owners o ON o.owner_id = n.owner_id
      WHERE n.id = ?`,
@@ -168,6 +175,7 @@ const getNode = async (nodeId) => {
   return {
     nodeId: row.id,
     ownerSlug: row.owner_slug,
+    ownerPrincipalId: row.owner_principal_id || null,
     state: row.state,
     lifecycleVersion: row.lifecycle_version == null ? null : Number(row.lifecycle_version),
     stateReason: row.state_reason || null,
@@ -181,7 +189,7 @@ const getNode = async (nodeId) => {
 const getNodeIdentity = async (nodeId) => {
   const [rows] = await db.execute(
     `SELECT n.id, n.owner_id, n.state, n.created_at, n.state_changed_at, n.lifecycle_version,
-            o.owner_slug
+            o.owner_slug, o.owner_principal_id
      FROM nodes n
      JOIN owners o ON o.owner_id = n.owner_id
      WHERE n.id = ?`,
@@ -199,6 +207,7 @@ const getNodeIdentity = async (nodeId) => {
     nodeId: row.id,
     ownerId: row.owner_id,
     ownerSlug: row.owner_slug,
+    ownerPrincipalId: row.owner_principal_id || null,
     lifecycleState: row.state || null,
     lifecycleVersion: row.lifecycle_version == null ? null : Number(row.lifecycle_version),
     createdAt: new Date(row.created_at).toISOString(),
@@ -214,7 +223,7 @@ const getNodeIdentities = async (nodeIds) => {
 
   const [rows] = await db.getPool().query(
     `SELECT n.id, n.owner_id, n.state, n.created_at, n.state_changed_at, n.lifecycle_version,
-            o.owner_slug
+            o.owner_slug, o.owner_principal_id
      FROM nodes n
      JOIN owners o ON o.owner_id = n.owner_id
      WHERE n.id IN (${placeholders})`,
@@ -227,6 +236,7 @@ const getNodeIdentities = async (nodeIds) => {
       nodeId: row.id,
       ownerId: row.owner_id,
       ownerSlug: row.owner_slug,
+      ownerPrincipalId: row.owner_principal_id || null,
       lifecycleState: row.state || null,
       lifecycleVersion: row.lifecycle_version == null ? null : Number(row.lifecycle_version),
       createdAt: new Date(row.created_at).toISOString(),

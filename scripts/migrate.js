@@ -32,6 +32,7 @@ const MIGRATION_SEQUENCE = [
   { file: 'migrations/004_governed_node_lifecycle.sql' },
   { file: 'migrations/005_add_registrar_keys.sql' },
   { file: 'migrations/006_lifecycle_feed.sql' },
+  { file: 'migrations/007_owner_principal_id.sql' },
 ];
 
 async function columnExists(conn, table, column) {

@@ -54,17 +54,17 @@ function createFakeDb() {
     if (/^SELECT owner_id FROM owner_aliases WHERE alias_slug = \? AND status = 'active'$/.test(sql)) {
       return [state.owner_aliases.filter((a) => a.alias_slug === params[0] && a.status === 'active').map(clone)];
     }
-    if (/^SELECT owner_id, owner_slug(, display_name, status)? FROM owners WHERE owner_id = \?( LIMIT 1)?$/.test(sql)) {
+    if (/^SELECT owner_id,( owner_principal_id,)? owner_slug(, display_name, status)? FROM owners WHERE owner_id = \?( LIMIT 1)?$/.test(sql)) {
       const o = ownerById(params[0]);
       return [o ? [clone(o)] : []];
     }
 
     // ── registrar_keys ──
-    if (sql.startsWith('SELECT k.key_id, k.secret_hash, k.status, k.owner_id, o.owner_slug, o.status AS owner_status')) {
+    if (sql.startsWith('SELECT k.key_id, k.secret_hash, k.status, k.owner_id, o.owner_slug, o.owner_principal_id, o.status AS owner_status')) {
       const k = state.registrar_keys.find((r) => r.key_id === params[0]);
       if (!k) return [[]];
       const o = ownerById(k.owner_id);
-      return [[{ ...clone(k), owner_slug: o.owner_slug, owner_status: o.status }]];
+      return [[{ ...clone(k), owner_slug: o.owner_slug, owner_principal_id: o.owner_principal_id, owner_status: o.status }]];
     }
     if (sql === 'UPDATE registrar_keys SET last_used_at = NOW() WHERE key_id = ?') {
       const k = state.registrar_keys.find((r) => r.key_id === params[0]);
@@ -106,7 +106,7 @@ function createFakeDb() {
     }
     if (sql.startsWith('SELECT n.id,') && sql.includes('FROM nodes n JOIN owners o ON o.owner_id = n.owner_id')) {
       const ids = sql.includes('WHERE n.id IN') ? params : [params[0]];
-      return [state.nodes.filter((n) => ids.includes(n.id)).map((n) => ({ ...clone(n), owner_slug: ownerById(n.owner_id).owner_slug }))];
+      return [state.nodes.filter((n) => ids.includes(n.id)).map((n) => ({ ...clone(n), owner_slug: ownerById(n.owner_id).owner_slug, owner_principal_id: ownerById(n.owner_id).owner_principal_id }))];
     }
 
     // ── audit_log (insert + select only, as in production) ──
@@ -199,7 +199,8 @@ function createFakeDb() {
     failOn(re) { pendingFailure = re; },
     setUnavailable(v) { unavailable = v; },
     addOwner(owner_id, owner_slug, status = 'active') {
-      state.owners.push({ owner_id, owner_slug, display_name: owner_slug, status });
+      // Migration 007 trigger: every owner gets a Registrar-issued principal id.
+      state.owners.push({ owner_id, owner_principal_id: require('crypto').randomUUID(), owner_slug, display_name: owner_slug, status });
     },
     addSubscription({ name, endpoint_url, secret_ref, status = 'active', delivered_seq = 0 }) {
       const id = state.lifecycle_subscriptions.length + 1;

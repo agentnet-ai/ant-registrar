@@ -38,7 +38,7 @@ async function authenticate(queryFn, raw) {
   if (!parsed) return null;
 
   const [rows] = await queryFn(
-    `SELECT k.key_id, k.secret_hash, k.status, k.owner_id, o.owner_slug, o.status AS owner_status
+    `SELECT k.key_id, k.secret_hash, k.status, k.owner_id, o.owner_slug, o.owner_principal_id, o.status AS owner_status
        FROM registrar_keys k
        JOIN owners o ON o.owner_id = k.owner_id
       WHERE k.key_id = ?
@@ -66,6 +66,7 @@ async function authenticate(queryFn, raw) {
     keyId: parsed.keyId,
     ownerId: Number(row.owner_id),
     ownerSlug: row.owner_slug,
+    ownerPrincipalId: row.owner_principal_id || null,
     ownerStatus: row.owner_status,
   };
 }

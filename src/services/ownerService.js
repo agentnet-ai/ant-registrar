@@ -51,7 +51,7 @@ const normalizeOwnerId = (input) => {
 const resolveOwnerById = async (ownerId, execute = db.execute) => {
   const normalizedOwnerId = normalizeOwnerId(ownerId);
   const [rows] = await execute(
-    `SELECT owner_id, owner_slug, display_name, status FROM owners WHERE owner_id = ?`,
+    `SELECT owner_id, owner_principal_id, owner_slug, display_name, status FROM owners WHERE owner_id = ?`,
     [normalizedOwnerId],
   );
 
@@ -64,6 +64,7 @@ const resolveOwnerById = async (ownerId, execute = db.execute) => {
   const row = rows[0];
   return {
     ownerId: row.owner_id,
+    ownerPrincipalId: row.owner_principal_id || null,
     ownerSlug: row.owner_slug,
     displayName: row.display_name || null,
     status: row.status,
@@ -99,13 +100,14 @@ const resolveOwner = async (ownerSlug, execute = db.execute) => {
   }
 
   const [rows] = await execute(
-    `SELECT owner_id, owner_slug, display_name, status FROM owners WHERE owner_id = ?`,
+    `SELECT owner_id, owner_principal_id, owner_slug, display_name, status FROM owners WHERE owner_id = ?`,
     [ownerId],
   );
 
   const row = rows[0];
   return {
     ownerId: row.owner_id,
+    ownerPrincipalId: row.owner_principal_id || null,
     ownerSlug: row.owner_slug,
     displayName: row.display_name || null,
     status: row.status,

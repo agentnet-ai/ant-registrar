@@ -44,7 +44,9 @@ Legend: **Met** = implemented and tested · **Partial** · **Gap** = not impleme
   versioned, gapless lifecycle feed and pushes it to subscribed resolvers;
   `ant-resolver-public` and `ant-resolver-sandbox` mirror it and enforce it on
   every resolution path (`docs/LIFECYCLE_CONTRACT.md`).
-- Still open: `ant-resolver-public` issues its own nodes
+- Owner identity: this registrar issues the canonical owner principal id
+  (migration 007, `docs/OWNER_IDENTITY_DECISION.md`); consumers bind to it.
+- Still open (deprecated, ANR-004): `ant-resolver-public` issues its own nodes
   (`/v1/publish/node-request`) rather than delegating to this registrar. Such
   nodes now fail closed for payment (`LIFECYCLE_UNKNOWN`). Migration
   recommendation: ant-resolver-public `docs/REGISTRAR_ISSUANCE_CONSOLIDATION.md`.

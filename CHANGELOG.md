@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### ANR-003 reconciliation
+
+- Migration 007: `owners.owner_principal_id`, a stable, opaque
+  (random UUID v4), immutable, Registrar-issued owner identifier; existing
+  owners backfilled, numeric `owner_id` and all relationships unchanged.
+- `ownerPrincipalId` added to issuance, node, Identity API and owner lookup
+  responses (no field removed or renamed).
+- `docs/OWNER_IDENTITY_DECISION.md` is now the owner identity contract.
+- e2e harness scenario I (owner identity), 35 checks.
+
 ### ANR-003 closeout
 
 - `e2e/lifecycle/`: cross-service validation harness, resolution-overhead

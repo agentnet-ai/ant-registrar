@@ -1,7 +1,12 @@
 {
   "run_date": "2026-12-29",
-  "registrar_commit": "301a623",
-  "resolver_commit": "99d2091",
+  "run": "ANR-003 reconciliation (owner identity scenario I added)",
+  "base_commits": {
+    "registrar": "1c51a67",
+    "resolver": "859b348",
+    "capsulizer": "79ed55f"
+  },
+  "note": "run against the working trees committed immediately after these bases",
   "mysql": "local, loopback",
   "checks": [
     {
@@ -32,7 +37,7 @@
     {
       "name": "B. pushes were failing (registrar recorded the failures)",
       "ok": true,
-      "detail": "attempts=5 last_error=UNREACHABLE"
+      "detail": "attempts=6 last_error=UNREACHABLE"
     },
     {
       "name": "B. every missed revocation recovered by the reconciliation pull",
@@ -47,7 +52,7 @@
     {
       "name": "C. restarted resolver caught up from its persisted cursor",
       "ok": true,
-      "detail": "215 ms after process start"
+      "detail": "320 ms after process start"
     },
     {
       "name": "C. down-time revocations enforced on all paths after restart",
@@ -87,7 +92,7 @@
     {
       "name": "E. resolver cursor equals registrar head",
       "ok": true,
-      "detail": "990 / 990"
+      "detail": "978 / 978"
     },
     {
       "name": "G. Inactive/Retired capsules still resolve (unchanged); Active too",
@@ -117,7 +122,7 @@
     {
       "name": "F. revocation enforced while identity cache is still fresh",
       "ok": true,
-      "detail": "6.2 ms after ack"
+      "detail": "9.5 ms after ack"
     },
     {
       "name": "H. Active + current feed \u2192 payment authorized",
@@ -142,62 +147,92 @@
     {
       "name": "H. registrar unreachable past max staleness \u2192 LIFECYCLE_STALE (fail closed); discovery unchanged",
       "ok": true,
-      "detail": "feed=stale age=7092ms"
+      "detail": "feed=stale age=7134ms"
     },
     {
       "name": "H. feed current again after registrar returns \u2192 authorized",
       "ok": true,
       "detail": ""
+    },
+    {
+      "name": "I. issuance response unchanged except for the added owner principal id",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "I. resolver owner explicitly bound to its registrar principal (idempotent)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "I. bound owner still resolves its own nodes (numeric + principal agree)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "I. numeric-id collision: unbound owner is served (legacy), bound owner is denied NODE_NOT_IN_NAMESPACE (identity cache hit)",
+      "ok": true,
+      "detail": "legacy=200 bound=404"
+    },
+    {
+      "name": "I. an existing binding cannot be changed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "I. capsulizer refuses to write a node issued to a different principal; writes when they agree",
+      "ok": true,
+      "detail": "slug=OWNER_SCOPE_MISMATCH no-slug=OWNER_PRINCIPAL_MISMATCH"
     }
   ],
   "measurements": {
     "sequential_commit_to_mirror_ms": {
       "n": 200,
       "p50": 1,
-      "p95": 2,
-      "p99": 2,
-      "max": 6,
-      "mean": 1.22
+      "p95": 3,
+      "p99": 7,
+      "max": 13,
+      "mean": 1.5
     },
     "sequential_ack_to_mirror_ms": {
       "n": 200,
-      "p50": 1.03,
-      "p95": 2,
-      "p99": 2.66,
-      "max": 4.53,
-      "mean": 1.16
+      "p50": 1.09,
+      "p95": 3.36,
+      "p99": 6.7,
+      "max": 11.7,
+      "mean": 1.49
     },
     "ack_to_first_denied_resolution_ms": {
       "n": 100,
-      "p50": 1.97,
-      "p95": 2.7,
-      "p99": 3.58,
-      "max": 4.45,
-      "mean": 2.07
+      "p50": 2.07,
+      "p95": 2.93,
+      "p99": 3.4,
+      "max": 3.43,
+      "mean": 2.18
     },
     "burst100_commit_to_mirror_ms": {
       "n": 100,
-      "p50": 21,
-      "p95": 43,
-      "p99": 46,
-      "max": 47,
-      "mean": 24.67
+      "p50": 16,
+      "p95": 36,
+      "p99": 44,
+      "max": 46,
+      "mean": 18.92
     },
     "missed_push_recovery_commit_to_mirror_ms": {
       "n": 10,
-      "p50": 7663,
-      "p95": 14190,
-      "p99": 14190,
-      "max": 14190,
-      "mean": 8077.6
+      "p50": 7823,
+      "p95": 13747,
+      "p99": 13747,
+      "max": 13747,
+      "mean": 8153.7
     },
-    "restart_process_start_to_converged_ms": 215.4,
+    "restart_process_start_to_converged_ms": 320.2,
     "registrar_delivery_after_restart": {
       "attempts": 1,
       "last_error": "UNREACHABLE",
       "delivered_seq": 870,
       "head": 900
     },
-    "revocation_while_cached_ack_to_denied_ms": 6.23
+    "revocation_while_cached_ack_to_denied_ms": 9.47
   }
 }

@@ -314,6 +314,55 @@ async function main() {
   await sleep(2000);
   check('H. feed current again after registrar returns → authorized', (await st(payNode)).payment.authorized === true);
 
+  // ── I. Canonical owner identity (ANR-003 reconciliation) ──
+  const UUIDV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  const [[regOwnerRow]] = await regPool.query('SELECT owner_principal_id AS p FROM owners WHERE owner_id = ?', [REG_OWNER]);
+  const issuedI = await require(`${CAP}/src/clients/registrarClient`).issueNode({ owner_id: REG_OWNER, owner_slug: 'ant-worker' });
+  check('I. issuance response unchanged except for the added owner principal id',
+    UUIDV4.test(regOwnerRow.p) && issuedI.ownerPrincipalId === regOwnerRow.p && issuedI.ownerId === REG_OWNER && issuedI.state === 'Active' && issuedI.lifecycleVersion === 1
+    && Object.keys(issuedI).sort().join(',') === 'lifecycleVersion,nodeId,ownerId,ownerPrincipalId,ownerSlug,state');
+  await run(RES, ['scripts/owner-principal.js', '--bind', '--owner-id', String(O)], resEnv());
+  await run(RES, ['scripts/owner-principal.js', '--bind', '--owner-id', String(O)], resEnv()); // idempotent
+  const [[boundRow]] = await resPool.query('SELECT registrar_owner_principal_id AS p FROM owners WHERE owner_id = ?', [O]);
+  check('I. resolver owner explicitly bound to its registrar principal (idempotent)', boundRow.p === regOwnerRow.p);
+  check('I. bound owner still resolves its own nodes (numeric + principal agree)',
+    (await json('POST', `${RES_URL}/v1/resolve/node`, { owner_id: O, node_id: payNode })).status === 200);
+
+  // Collision: a local owner whose numeric id equals another registrar owner's id.
+  await regPool.query("INSERT INTO owners (owner_slug, display_name, status) VALUES ('rival', 'Rival', 'active'), ('third', 'Third', 'active')");
+  const [[rival]] = await regPool.query("SELECT owner_id, owner_principal_id AS p FROM owners WHERE owner_slug = 'rival'");
+  const R = Number(rival.owner_id);
+  const rivalKey = (await require(`${REG}/src/services/registrarKeyService`).issueKey((sql, p) => regPool.query(sql, p), { ownerSlug: 'rival', label: 'anr003-e2e-rival' })).credential;
+  const rivalNode = (await json('POST', `${REG_URL}/nodes`, {}, { authorization: `Bearer ${rivalKey}` })).body.nodeId;
+  await resPool.query("INSERT INTO owners (owner_id, owner_slug) VALUES (?, 'impostor')", [R]);
+  await resPool.query("INSERT INTO nodes (id, node_uri, domain, owner_slug, owner_id) VALUES (?,?,'rival','impostor',?)", [rivalNode, `agentnet://node/${rivalNode}`, R]);
+  const legacy = await json('POST', `${RES_URL}/v1/resolve/node`, { owner_id: R, node_id: rivalNode });
+  await run(RES, ['scripts/owner-principal.js', '--bind', '--owner-id', String(R), '--registrar-owner-slug', 'third'], resEnv());
+  const guarded = await json('POST', `${RES_URL}/v1/resolve/node`, { owner_id: R, node_id: rivalNode });
+  check('I. numeric-id collision: unbound owner is served (legacy), bound owner is denied NODE_NOT_IN_NAMESPACE (identity cache hit)',
+    legacy.status === 200 && guarded.status === 404 && guarded.body.code === 'NODE_NOT_IN_NAMESPACE', `legacy=${legacy.status} bound=${guarded.status}`);
+  let aliasRefused = false;
+  try { await run(RES, ['scripts/owner-principal.js', '--bind', '--owner-id', String(R), '--registrar-owner-slug', 'rival'], resEnv()); } catch { aliasRefused = true; }
+  check('I. an existing binding cannot be changed', aliasRefused);
+
+  // Capsulizer: refuses to write a node issued to a different principal than
+  // the local owner's binding; writes normally when they agree.
+  Object.assign(process.env, { DB_HOST: DB.host, DB_PORT: '3306', DB_USER: DB.user, DB_PASSWORD: DB.password, DB_NAME: RES_DB, REGISTRAR_API_KEY: rivalKey });
+  const capDb = require(`${CAP}/src/db`);
+  // With the local slug the registrar already refuses (OWNER_SCOPE_MISMATCH);
+  // without a slug only numeric ids line up, and the principal guard decides.
+  let scopeRefused = null;
+  try { await capDb.upsertNode('impostor', 'https://impostor.e2e.example/', R); } catch (e) { scopeRefused = e.code; }
+  let refused = null;
+  try { await capDb.upsertNode(null, 'https://impostor.e2e.example/', R); } catch (e) { refused = e.code; }
+  const [[impRows]] = await resPool.query("SELECT COUNT(*) n FROM nodes WHERE node_uri = 'https://impostor.e2e.example'");
+  process.env.REGISTRAR_API_KEY = key;
+  const goodId = await capDb.upsertNode('ant-worker', 'https://worker.e2e.example/', O);
+  const [[goodRow]] = await resPool.query('SELECT owner_id FROM nodes WHERE id = ?', [goodId]);
+  await capDb.pool.end();
+  check('I. capsulizer refuses to write a node issued to a different principal; writes when they agree',
+    scopeRefused === 'OWNER_SCOPE_MISMATCH' && refused === 'OWNER_PRINCIPAL_MISMATCH' && Number(impRows.n) === 0 && Number(goodRow.owner_id) === O, `slug=${scopeRefused} no-slug=${refused}`);
+
   fs.writeFileSync(path.join(OUT, 'e2e-results.json'), JSON.stringify(results, null, 2));
 }
 

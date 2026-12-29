@@ -83,6 +83,8 @@ const blocked = async (c, sql) => {
   await assert.rejects(c.query(sql), (e) => e.sqlState === '45000', sql);
 };
 
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
 test('live MySQL: migration baseline, upgrade path and integrity triggers', { skip }, async (t) => {
   mysql = require('mysql2/promise');
   ({ runMigrations } = require('../scripts/migrate'));
@@ -100,9 +102,12 @@ test('live MySQL: migration baseline, upgrade path and integrity triggers', { sk
         'nodes', 'owner_aliases', 'owners', 'registrar_keys',
       ]);
       const [triggers] = await c.query('SHOW TRIGGERS');
-      assert.equal(triggers.length, 6);
+      assert.equal(triggers.length, 8);
       const [[head]] = await c.query('SELECT last_seq FROM lifecycle_feed_head WHERE id = 1');
       assert.equal(Number(head.last_seq), 0);
+      // 007: the seeded owner has a Registrar-issued v4 principal id.
+      const [[seed]] = await c.query('SELECT owner_principal_id AS p FROM owners LIMIT 1');
+      assert.match(seed.p, UUID_V4);
     } finally {
       await c.end();
     }
@@ -131,6 +136,21 @@ test('live MySQL: migration baseline, upgrade path and integrity triggers', { sk
       assert.deepEqual(snap.map((r) => Number(r.feed_seq)), [1, 2]);
       const [[head]] = await c.query('SELECT last_seq FROM lifecycle_feed_head WHERE id = 1');
       assert.equal(Number(head.last_seq), 2);
+      // 007 (reconciliation): existing owners keep owner_id and gain a stable
+      // principal id; re-running migrations never re-issues it.
+      const [[own]] = await c.query('SELECT owner_id, owner_principal_id AS p FROM owners');
+      assert.equal(Number(own.owner_id), 1);
+      assert.match(own.p, UUID_V4);
+      await runMigrations(c);
+      const [[again]] = await c.query('SELECT owner_principal_id AS p FROM owners WHERE owner_id = 1');
+      assert.equal(again.p, own.p, 'principal id is stable across migration re-runs');
+      await c.query("INSERT INTO owners (owner_slug) VALUES ('second-owner')");
+      const [ps] = await c.query('SELECT owner_principal_id AS p FROM owners');
+      assert.equal(new Set(ps.map((r) => r.p)).size, 2, 'new owners are issued a distinct principal id');
+      ps.forEach((r) => assert.match(r.p, UUID_V4));
+      await assert.rejects(c.query('UPDATE owners SET owner_principal_id = ? WHERE owner_id = 1', ['00000000-0000-4000-8000-000000000000']), /immutable/);
+      await assert.rejects(c.query('UPDATE owners SET owner_principal_id = NULL WHERE owner_id = 1'), /immutable|cannot be null/i);
+      await c.query("UPDATE owners SET display_name = 'renamed' WHERE owner_id = 1");
     } finally {
       await c.end();
     }

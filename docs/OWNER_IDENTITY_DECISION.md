@@ -1,43 +1,77 @@
-# Decision: canonical owner identity
+# Canonical owner identity: decision and contract
 
-**Status:** decided 2026-12-29 (ANR-003 closeout). **Not yet implemented.**
+**Status:** decided 2026-12-29 (ANR-003 reconciliation). Minimal
+compatibility layer implemented; full migration is ANR-004.
 
 ## Decision
 
-The **Registrar-issued, stable principal/owner ID is canonical** for owner
-identity across AgentNet components. Numeric owner IDs local to any other
-component (for example `ant_resolver.owners.owner_id`) are implementation
-details. They are not identity, must not be compared across systems, and must
-not appear in cross-component contracts as owner identity.
+- The canonical owner identity across AgentNet is the **owner principal id**:
+  a stable, opaque, Registrar-issued identifier.
+- Numeric owner ids (`owners.owner_id` in any component, including the
+  Registrar's own) are internal keys. They are kept, but must never be
+  assumed equal across services.
+- A separate canonical identifier was chosen over re-using the Registrar's
+  numeric id because it needs no change to any existing key, foreign key or
+  owner relationship. That keeps migration risk lowest.
 
-## Why
+## The identifier
 
-ANR-003 validation found that resolver identity verification compares the
-caller's resolver-local `owner_id` with the Registrar's owner ID
-(`NODE_NOT_IN_NAMESPACE` on mismatch). This works only because the capsulizer
-writes the same number into both databases, and nothing enforces that. Two
-independently auto-incremented registries will diverge. The Registrar is the
-authority for nodes and their lifecycle (ANS Core v2.0 §8.4), so it is also the
-natural authority for the principals that own them.
+| Property | Value |
+|---|---|
+| Column | Registrar `owners.owner_principal_id` (migration 007) |
+| Wire name | `ownerPrincipalId` |
+| Format | lower-case RFC 4122 version-4 UUID from `RANDOM_BYTES`; reveals no time, host or sequence |
+| Issued by | the Registrar only, at owner creation (trigger), and backfilled once for existing owners |
+| Stability | immutable once issued (trigger); unique |
+| Confidentiality | not secret: an identifier, not a credential; it grants nothing |
 
-## Consequences (for the implementing phase)
+## Exchange
 
-- Cross-system references (Identity API responses, the lifecycle feed's
-  `ownerId`, publisher onboarding) carry the Registrar principal ID.
-- Each consumer keeps an explicit, persisted mapping from its local owner
-  row to the Registrar principal ID. It never assumes numeric equality.
-- Identity verification compares Registrar principal IDs through that
-  mapping.
-- Still to decide: whether the Registrar's existing `owners.owner_id`
-  becomes the stable principal ID, or the Registrar issues a separate
-  opaque principal identifier. The canonical-authority rule holds either
-  way.
+The Registrar reports `ownerPrincipalId` alongside the unchanged numeric
+`ownerId` and `ownerSlug` in:
 
-## Current state (unchanged by this record)
+- `POST /nodes` (issuance response)
+- `GET /nodes/:id`
+- `GET /v1/nodes/:id` and `POST /v1/nodes/batch` (Identity API)
+- `GET /v1/owners/:slug` and `GET /v1/owners/id/:id`
 
-- Registrar `owners.owner_id` (BIGINT) is what the Identity API and the
-  lifecycle feed (`ownerId`) expose today.
-- The resolver's `owners.owner_id` happens to equal it for nodes issued
-  through the capsulizer. No mapping column exists yet.
-- Related: ant-resolver-public `docs/REGISTRAR_ISSUANCE_CONSOLIDATION.md`
-  (this mapping is a prerequisite of step 2 there).
+No field was removed or renamed. The lifecycle feed still carries the
+numeric `ownerId`; adding the principal there is ANR-004 work (resolvers
+do not use the feed's owner field for authorization).
+
+## Validation (minimal compatibility layer)
+
+| Component | Records | Checks |
+|---|---|---|
+| ant-resolver-public, ant-resolver-sandbox | `owners.registrar_owner_principal_id`: an explicit operator binding (migration 014; `scripts/owner-principal.js --bind`), immutable once set. `nodes.registrar_owner_principal_id`: identity-cache copy | Verified node resolution keeps the numeric check (needed to address local rows). If the local owner is bound and the Registrar reports a different principal, the request is denied `NODE_NOT_IN_NAMESPACE` (fail closed, also on identity-cache hits) |
+| ant-capsulizer | nothing new | After issuance, before writing the resolver node row: if the local owner is bound and the issued node's principal differs, it refuses (`OWNER_PRINCIPAL_MISMATCH`) |
+
+Unbound owners, databases without migration 014, and registrars without
+migration 007 keep exactly the previous behavior. Binding is never automatic:
+the script binds by canonical Registrar slug, refuses alias resolution, and
+never compares numeric ids.
+
+## Migration approach
+
+1. **Done (ANR-003):**
+   - The Registrar issues and exposes principals (007).
+   - Consumers can bind and cache them, and deny on conflict (014, capsulizer guard).
+   - Development owner `ant-worker` is bound.
+2. **ANR-004:**
+   - Bind every resolver owner in every environment; then make binding mandatory for verified resolution and publishing.
+   - Key cross-system lookups by principal: identity verification, publisher onboarding, capsulizer configuration (`ANT_WORKER_OWNER_PRINCIPAL_ID` instead of a numeric id).
+   - Stop the identity cache overwriting the resolver's local `nodes.owner_id` with the Registrar's numeric id.
+   - Add `ownerPrincipalId` to lifecycle feed events.
+3. **Afterwards:** numeric ids stay as purely local keys; no cross-service contract carries them as identity.
+
+## Evidence
+
+`e2e/lifecycle/harness.js` scenario I covers:
+
+- the issuance response is unchanged apart from the added field;
+- binding is explicit and idempotent;
+- the numeric-collision case is served when unbound and denied when bound, including on a cache hit;
+- a binding cannot be changed;
+- the capsulizer refuses mismatched writes and writes matching ones.
+
+`test/mysql-integration.test.js` covers 007's backfill, stability across re-runs, issuance on insert, uniqueness and immutability.
