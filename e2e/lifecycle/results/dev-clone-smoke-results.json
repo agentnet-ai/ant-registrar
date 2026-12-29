@@ -1,0 +1,44 @@
+{
+  "run_date": "2026-12-29",
+  "registrar_commit": "301a623",
+  "resolver_commit": "99d2091",
+  "mysql": "local, loopback",
+  "databases": "migrated clones of dev ant_registrar / ant_resolver",
+  "checks": [
+    {
+      "name": "migrated, mirror empty: old and new resolver return identical node/capsule/query results",
+      "ok": true,
+      "detail": "573/573"
+    },
+    {
+      "name": "migrated, mirror empty: routing index identical",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "feed synced into resolver mirror (cursor = registrar head)",
+      "ok": true,
+      "detail": "applied_seq=98 mirror=98 active=98"
+    },
+    {
+      "name": "migrated, mirror synced: old and new resolver return identical node/capsule/query results",
+      "ok": true,
+      "detail": "573/573"
+    },
+    {
+      "name": "migrated, mirror synced: routing index identical",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "registrar-known dev node: payment authorized",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "registrar-unknown dev node: discoverable, payment LIFECYCLE_UNKNOWN",
+      "ok": true,
+      "detail": "known_to_registrar=44/284"
+    }
+  ]
+}

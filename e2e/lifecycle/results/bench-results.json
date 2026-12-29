@@ -1,0 +1,68 @@
+{
+  "run_date": "2026-12-29",
+  "registrar_commit": "301a623",
+  "resolver_commit": "99d2091",
+  "mysql": "local, loopback",
+  "baseline_commit": "3727594",
+  "dataset": {
+    "nodes": 5000,
+    "capsules": 20000,
+    "mirror_rows": 5000,
+    "revoked": 250
+  },
+  "explain_capsules_path": "n:const:PRIMARY rl:const:PRIMARY c:ref:idx_capsules_node_id",
+  "endpoints": {
+    "node": {
+      "before_3727594": {
+        "n": 1200,
+        "p50": 0.73,
+        "p95": 1.18,
+        "p99": 2.53
+      },
+      "after_anr003": {
+        "n": 1200,
+        "p50": 0.74,
+        "p95": 1.07,
+        "p99": 1.43
+      },
+      "delta_p50_ms": 0.01,
+      "delta_p95_ms": -0.11,
+      "delta_p99_ms": -1.1
+    },
+    "capsules": {
+      "before_3727594": {
+        "n": 1200,
+        "p50": 0.72,
+        "p95": 1.05,
+        "p99": 1.47
+      },
+      "after_anr003": {
+        "n": 1200,
+        "p50": 0.75,
+        "p95": 1.05,
+        "p99": 1.4
+      },
+      "delta_p50_ms": 0.03,
+      "delta_p95_ms": 0,
+      "delta_p99_ms": -0.07
+    },
+    "query": {
+      "before_3727594": {
+        "n": 1200,
+        "p50": 69.72,
+        "p95": 77.29,
+        "p99": 80.26
+      },
+      "after_anr003": {
+        "n": 1200,
+        "p50": 69.97,
+        "p95": 76.98,
+        "p99": 79.99
+      },
+      "delta_p50_ms": 0.25,
+      "delta_p95_ms": -0.31,
+      "delta_p99_ms": -0.27
+    }
+  },
+  "revoked_node_capsules_new": 0
+}

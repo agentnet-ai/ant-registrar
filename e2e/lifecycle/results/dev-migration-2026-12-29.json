@@ -1,0 +1,75 @@
+{
+  "run_date": "2026-12-29",
+  "registrar_commit": "301a623",
+  "resolver_commit": "99d2091",
+  "mysql": "local, loopback",
+  "before": {
+    "registrar": {
+      "tables": "audit_log,nodes,owner_aliases,owners",
+      "triggers": "",
+      "counts": {
+        "nodes": 98,
+        "owners": 1,
+        "aliases": 1,
+        "audit": 98
+      },
+      "state_col": "Active:98",
+      "node_checksum": 2520269879
+    },
+    "resolver": {
+      "tables": "capsules,Conversations,Messages,nodes,owners,producers,publisher_keys,resolution_events,trust_bundles",
+      "triggers": "",
+      "counts": {
+        "nodes": 284,
+        "capsules": 298,
+        "owners": 1,
+        "events": 0,
+        "publisher_keys": 0
+      },
+      "node_checksum": 1919168088,
+      "capsule_checksum": 940171564
+    }
+  },
+  "after": {
+    "registrar": {
+      "tables": "audit_log,lifecycle_events,lifecycle_feed_head,lifecycle_subscriptions,nodes,owner_aliases,owners,registrar_keys",
+      "triggers": "audit_log_append_only_delete,audit_log_append_only_update,lifecycle_events_append_only_delete,lifecycle_events_append_only_update,nodes_identity_and_revocation_guard,nodes_no_delete",
+      "counts": {
+        "nodes": 98,
+        "owners": 1,
+        "aliases": 1,
+        "audit": 98
+      },
+      "feed": {
+        "events": 98,
+        "nodes_in_feed": 98,
+        "min_seq": 1,
+        "max_seq": 98,
+        "head": 98,
+        "mismatched": 0,
+        "types": "SNAPSHOT",
+        "subscriptions": 0
+      },
+      "state_col": "Active:98",
+      "node_checksum": 2520269879
+    },
+    "resolver": {
+      "tables": "capsules,Conversations,Messages,nodes,owners,producers,publisher_keys,registrar_lifecycle_sync,registrar_node_lifecycle,resolution_events,trust_bundles",
+      "triggers": "registrar_node_lifecycle_guard,registrar_node_lifecycle_no_revoked_delete",
+      "counts": {
+        "nodes": 284,
+        "capsules": 298,
+        "owners": 1,
+        "events": 0,
+        "publisher_keys": 0
+      },
+      "node_checksum": 1919168088,
+      "capsule_checksum": 940171564,
+      "mirror": {
+        "mirror_rows": 0,
+        "applied_seq": 0,
+        "sync_rows": 1
+      }
+    }
+  }
+}

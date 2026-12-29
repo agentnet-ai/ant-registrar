@@ -188,3 +188,9 @@ Byte-identical across the repositories that use them; change together:
 | `src/services/nodeLifecycle.js`, `lifecycleMirror.js`, `lifecyclePolicy.js`, `lifecycleSync.js`, `src/routes/lifecycle.js` | — | ✓ | ✓ |
 | `src/services/identitySyncService.js`, `resolvabilityService.js` | — | ✓ | ✓ |
 | `migrations/012_*.sql`, `migrations/013_*.sql`, `test/helpers/lifecycleFakeDb.js` | — | ✓ | ✓ |
+
+## Validation and owner identity
+
+Cross-service validation scripts and the measured results are in
+`e2e/lifecycle/`. The `ownerId` carried by feed events is the Registrar's
+owner ID, which is canonical (`docs/OWNER_IDENTITY_DECISION.md`).

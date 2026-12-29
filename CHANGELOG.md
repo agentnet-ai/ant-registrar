@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### ANR-003 closeout
+
+- `e2e/lifecycle/`: cross-service validation harness, resolution-overhead
+  benchmark, dev-migration state tool and recorded results (not part of
+  `npm test`).
+- `docs/OWNER_IDENTITY_DECISION.md`: Registrar-issued principal/owner ID is
+  canonical; component-local numeric IDs are implementation details
+  (decision only).
+
 ### ANR-003 — authoritative lifecycle feed and propagation
 
 - Migration 006: `nodes.lifecycle_version` (1 at issuance, +1 per transition,
