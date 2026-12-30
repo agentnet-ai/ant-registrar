@@ -43,7 +43,7 @@
     {
       "name": "C. restarted resolver caught up from its persisted cursor",
       "ok": true,
-      "detail": "285 ms after process start"
+      "detail": "287 ms after process start"
     },
     {
       "name": "C. down-time revocations enforced on all paths after restart",
@@ -83,7 +83,7 @@
     {
       "name": "E. resolver cursor equals registrar head",
       "ok": true,
-      "detail": "982 / 982"
+      "detail": "976 / 976"
     },
     {
       "name": "G. Inactive/Retired capsules still resolve (unchanged); Active too",
@@ -113,7 +113,7 @@
     {
       "name": "F. revocation enforced while identity cache is still fresh",
       "ok": true,
-      "detail": "9.8 ms after ack"
+      "detail": "6.4 ms after ack"
     },
     {
       "name": "H. Active + current feed → payment authorized",
@@ -138,7 +138,7 @@
     {
       "name": "H. registrar unreachable past max staleness → LIFECYCLE_STALE (fail closed); discovery unchanged",
       "ok": true,
-      "detail": "feed=stale age=7149ms"
+      "detail": "feed=stale age=7121ms"
     },
     {
       "name": "H. feed current again after registrar returns → authorized",
@@ -182,48 +182,48 @@
       "p50": 1,
       "p95": 3,
       "p99": 6,
-      "max": 9,
-      "mean": 1.47
+      "max": 11,
+      "mean": 1.42
     },
     "sequential_ack_to_mirror_ms": {
       "n": 200,
-      "p50": 1.13,
-      "p95": 3.52,
-      "p99": 6.04,
-      "max": 8.88,
-      "mean": 1.44
+      "p50": 1.04,
+      "p95": 2.74,
+      "p99": 6.05,
+      "max": 9.27,
+      "mean": 1.32
     },
     "ack_to_first_denied_resolution_ms": {
       "n": 100,
-      "p50": 1.91,
-      "p95": 2.65,
-      "p99": 3.02,
-      "max": 4.09,
-      "mean": 2.03
+      "p50": 2.08,
+      "p95": 3.09,
+      "p99": 3.81,
+      "max": 4.6,
+      "mean": 2.23
     },
     "burst100_commit_to_mirror_ms": {
       "n": 100,
-      "p50": 22,
-      "p95": 38,
-      "p99": 41,
-      "max": 52,
-      "mean": 22.87
+      "p50": 17,
+      "p95": 30,
+      "p99": 34,
+      "max": 45,
+      "mean": 17.82
     },
     "missed_push_recovery_commit_to_mirror_ms": {
       "n": 10,
-      "p50": 7752,
-      "p95": 13009,
-      "p99": 13009,
-      "max": 13009,
-      "mean": 7639.7
+      "p50": 7186,
+      "p95": 14090,
+      "p99": 14090,
+      "max": 14090,
+      "mean": 7821
     },
-    "restart_process_start_to_converged_ms": 284.6,
+    "restart_process_start_to_converged_ms": 286.9,
     "registrar_delivery_after_restart": {
       "attempts": 1,
       "last_error": "UNREACHABLE",
       "delivered_seq": 870,
       "head": 900
     },
-    "revocation_while_cached_ack_to_denied_ms": 9.77
+    "revocation_while_cached_ack_to_denied_ms": 6.38
   }
 }

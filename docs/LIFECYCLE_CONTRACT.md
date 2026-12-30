@@ -72,6 +72,12 @@ and a fact naming a *different* principal is counted as an identity conflict
 enforces the same rule. A Registrar never moves a node between owners, so a
 conflict means misconfiguration or tampering.
 
+Rows mirrored before migration 015 have no principal, and the cursor never
+revisits their events. At start, when any such row exists, the resolver
+replays the signed feed from 0 up to its applied cursor. It fills only the
+empty principals and leaves state, version and the cursor untouched. Until a
+row is filled, payment identity for its node is unknown (fail closed).
+
 ## 4. Propagation protocol
 
 ### Push (low latency)

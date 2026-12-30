@@ -43,6 +43,56 @@ principal, the request is refused 403 `OWNER_SCOPE_MISMATCH` and nothing is
 issued or changed. Callers issue by principal, so a wrong configuration fails
 before a node exists.
 
+## Production requirement: authenticated Registrar identity communications
+
+**Status: required before any production deployment; not yet implemented.**
+Recorded at the ANR-004 closeout.
+
+Every identity decision in this document depends on what the Registrar says,
+so a party that can impersonate the Registrar, or alter its answers, can
+register a forged node, bind an owner to the wrong principal, or make payment
+appear consistent.
+
+**Already authenticated (ANR-003):**
+- The lifecycle feed, pull and push, is HMAC-signed with the subscription
+  secret, purpose-separated and time-limited. Since ANR-004 it carries
+  `ownerPrincipalId`, so the mirror principal behind payment identity already
+  has an authenticated source.
+- Issuance and transitions (`POST /nodes`, `POST /nodes/:id/state`) need the
+  owner's Registrar key.
+
+**Not authenticated today:**
+- The Identity API reads that the resolver and capsulizer rely on:
+  - `GET /v1/nodes/:id` and `POST /v1/nodes/batch`;
+  - `GET /v1/owners/:slug`, `/v1/owners/id/:id` and `/v1/owners/principal/:id`.
+- These reads drive node registration (`node-request`), the identity cache,
+  and owner binding by slug.
+- The resolver trusts whatever answers at `REGISTRAR_BASE_URL`. That is
+  acceptable only for loopback development.
+
+**Requirement (all of):**
+1. **Transport:** HTTPS to the Registrar with certificate verification. A
+   non-loopback `http://` `REGISTRAR_BASE_URL` is refused at startup in
+   production.
+2. **Response authenticity:** the Registrar proves each identity answer is its
+   own, by mutual TLS or by a signature over the response body bound to the
+   request (path, time, nonce). The caller verifies it. A response that cannot
+   be verified is treated as Registrar-unavailable: registration returns 503,
+   nothing is cached or bound, and payment identity stays unknown (fail
+   closed).
+3. **Caller authentication:** the resolver and capsulizer authenticate to the
+   Identity API (mTLS or a per-service credential), so the Registrar can scope,
+   rate-limit and audit identity lookups.
+4. **Secrets:** signing keys and credentials come from the deployment's secret
+   store, never Git or logs. They have a documented rotation that does not
+   interrupt verification.
+5. **Evidence:** the verification result of each identity response used for a
+   registration or binding is recorded with that registration or binding.
+
+Until this is implemented and tested, the resolver, sandbox and capsulizer
+must not be deployed against a Registrar reached over a network that someone
+other than the operator controls.
+
 ## Enforcement
 
 | Component | Records | Enforces |
@@ -68,8 +118,11 @@ node scripts/owner-principal.js --bind --owner-id <local id> --registrar-owner-p
 Binding is never automatic and cannot be changed. Unbound owners keep
 nonpayment discovery and are refused everything identity-dependent. No
 production data exists (ANR-004 rule 5), so there is no historical migration.
-Development databases need migrations 014 and 015 and their owners bound; see
-the ANR-004 completion notes.
+The local development `ant_resolver` database is at 015 (ANR-004 closeout,
+2026-12-30, with a backup taken beforehand). Its only owner, `ant-worker`, is
+bound to its verified Registrar principal, and all mirror rows carry their
+principal from the feed. The sandbox database is not migrated; it needs
+012–015 and bound owners before the current code is deployed.
 
 ## Evidence
 

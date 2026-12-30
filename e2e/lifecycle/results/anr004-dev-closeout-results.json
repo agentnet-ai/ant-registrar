@@ -1,0 +1,85 @@
+{
+  "checks": [
+    {
+      "name": "0. migration 015: mirror owner_principal_id column present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1. feed replay: cursor at head; every mirror row carries the Registrar principal of its node",
+      "ok": true,
+      "detail": "head=103 mirror=100 mismatched=0 filled in 43 ms"
+    },
+    {
+      "name": "2. dev owner binding = Registrar principal (Identity API confirms); no unbound owners",
+      "ok": true,
+      "detail": "api=200 unbound=0"
+    },
+    {
+      "name": "3. Registrar issues the smoke node for the asserted own principal",
+      "ok": true,
+      "detail": "201"
+    },
+    {
+      "name": "3. node-request registers the Registrar-issued node with its principal",
+      "ok": true,
+      "detail": "201 in 18.86 ms"
+    },
+    {
+      "name": "3. forged id, orphaned dev node and unauthenticated request refused; nothing written; orphan gains no identity",
+      "ok": true,
+      "detail": "422:NODE_NOT_REGISTERED 422:NODE_NOT_REGISTERED 401:PUBLISHER_AUTH_REQUIRED"
+    },
+    {
+      "name": "4. push delivered the issuance with principal; payment authorized, identity consistent",
+      "ok": true,
+      "detail": "0.3 ms; {\"status\":\"consistent\",\"basis\":\"feed\",\"owner_principal_id\":\"f140aed0-bf47-492f-8b0c-204ca5207730\"}"
+    },
+    {
+      "name": "4. verified node resolution of the registered node",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "4. orphaned dev node stays discovery-only (payment denied)",
+      "ok": true,
+      "detail": "LIFECYCLE_UNKNOWN"
+    },
+    {
+      "name": "5. revocation propagated by push; payment LIFECYCLE_REVOKED",
+      "ok": true,
+      "detail": "4.2 ms (request 9.0 ms total)"
+    },
+    {
+      "name": "5. re-registering the revoked node refused",
+      "ok": true,
+      "detail": "409:NODE_REVOKED"
+    },
+    {
+      "name": "5. mirrored principal is write-once (trigger refuses change)",
+      "ok": true,
+      "detail": "mirrored owner principal is immutable"
+    },
+    {
+      "name": "6. subscription settled: registrar head = delivered = resolver applied",
+      "ok": true,
+      "detail": "{\"head\":105,\"delivered\":105,\"applied\":105}"
+    }
+  ],
+  "measurements": {
+    "dev_registration_ms": 18.86,
+    "dev_revocation_to_denied_ms": 4.23,
+    "final_cursors": {
+      "head": 105,
+      "delivered": 105,
+      "applied": 105
+    }
+  },
+  "added_records": {
+    "registrar_key_id": "b4659c57fdb7edc75d0c3bb9",
+    "publisher_key_id": "88cf3d63d07557c04347ea0b",
+    "smoke_node_id": "85818116-ce75-4e34-9e1a-2bf93e134da6",
+    "registrar_key": "revoked",
+    "publisher_key": "revoked"
+  }
+}

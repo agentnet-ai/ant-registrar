@@ -116,13 +116,25 @@ and no Koard authentication is claimed; the tests enforce both.
 
 ### Anchorage (FI partner)
 
-1. Which permission primitives does the FI expose: per-transaction and daily limits, MCC allow/deny, counterparty allowlists, geography? Can AgentNet hold a reference to them, or only to a narrower scope?
-2. Does the FI acknowledge each Scope Capsule (`fiAcknowledgementRef`), or approve scopes only in its own channel (`fi_channel`)?
-3. What is the authorization response contract: synchronous or asynchronous, the reference format, approved-amount semantics, and the step-up trigger?
-4. Daily-aggregate window and time zone: whose ledger is authoritative (the FI's)? AgentNet should not keep a competing ledger.
-5. Risk-intelligence sharing: does the FI want FirstSi signals delivered to it, and under what consent scope?
-6. Liability allocation is in the FI agreement. Confirm that `liabilityHolder: financial-institution` reflects it for every product in scope.
-7. Instrument references: an FI token or a network token? Who rotates them?
+**Settled, not open.** Anchorage, as the FI, owns permissions, risk policy,
+authorization decisions and liability. AgentNet registers identities,
+represents FI-approved authority, verifies compliance and retains evidence.
+FirstSi provides risk intelligence, which is advisory and never authorizes a
+payment. None of these allocations is a question for Anchorage; the schema
+fixes them (`liabilityHolder: financial-institution`, FI-issued
+`fiAuthorization`, `advisory: true` on risk signals).
+
+The questions below cover only the interfaces through which AgentNet's
+verification and evidence, and FirstSi's intelligence, reach those FI-owned
+decisions.
+
+1. **Permission representation.** Which Anchorage permission controls should `fi-permission` represent (per-transaction and daily limits, MCC allow and deny, counterparty allowlists, geography), and by what Anchorage reference? AgentNet records them; Anchorage defines them.
+2. **Scope approval evidence.** Does Anchorage acknowledge each Scope Capsule (`fiAcknowledgementRef`) or approve only in its own channel (`fi_channel`)? What evidence of that approval should AgentNet retain?
+3. **Authorization response format.** In what form does AgentNet receive and record Anchorage's decision: synchronous or asynchronous, the reference format, approved-amount semantics, and how Anchorage signals that its policy requires step-up?
+4. **Daily aggregate.** Anchorage's ledger is authoritative. What, if anything, does Anchorage expose so that AgentNet can verify an EAC against the scope before submission (a pre-check, never a decision), and in which window and time zone?
+5. **Risk intelligence delivery.** In what format, channel and consent scope does Anchorage want FirstSi signals as an input to its own risk policy?
+6. **Verification evidence.** Which AgentNet verification results and evidence does Anchorage require (identity, scope digest, agent signature, step-up result), for how long are they retained, and how does Anchorage access them?
+7. **Instrument references.** Which Anchorage instrument or token reference should records carry, and how does Anchorage tell AgentNet that it was rotated?
 
 ### Visa / Mastercard
 
@@ -136,10 +148,10 @@ and no Koard authentication is claimed; the tests enforce both.
 1. Mapping of Koard challenge and result identifiers to `challengeRef` and `resultRef`, and whether Koard can bind a result to an externally supplied transaction digest.
 2. Assurance levels Koard asserts (`aal1`–`aal3`) and the method vocabulary.
 3. Is the result signed, so that AgentNet can verify it rather than record it?
-4. Does the FI or AgentNet invoke Koard? The ownership of the step-up policy stays with the FI.
+4. Which party invokes Koard when the FI's policy requires step-up: the FI or AgentNet on its behalf? Either way, the FI owns the step-up policy and AgentNet only verifies and records the result.
 
 ### AgentNet / ANS
 
 1. Promotion of MVRS into the public ANS spec (`agentnet` repo) once the questions above are answered.
-2. Signing of Registrar Identity API responses (today the Resolver trusts TLS to the configured Registrar; see `OWNER_IDENTITY_DECISION.md`).
+2. Signed Registrar Identity API responses, beyond the authenticated transport that production requires (see `OWNER_IDENTITY_DECISION.md`, "Production requirement").
 3. Key rotation and revocation propagation for agent execution keys (by analogy with ANR-003 Node lifecycle).

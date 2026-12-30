@@ -4,6 +4,26 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### ANR-004 closeout
+
+- `e2e/identity/dev-closeout-verify.js`: verification against the local dev
+  databases after migration 015 (13 checks). It covers:
+  - the mirror principal backfill;
+  - binding confirmed by the Identity API;
+  - registration of a Registrar-issued smoke node, with forged and orphaned
+    ids refused;
+  - payment identity;
+  - revocation by push;
+  - write-once enforcement;
+  - subscription settlement.
+  Labeled smoke records only; keys are revoked at the end.
+- Docs:
+  - Production requirement for authenticated Registrar identity
+    communications (`docs/OWNER_IDENTITY_DECISION.md`, `ANS_REGISTRAR_GAPS.md`).
+  - MVRS Anchorage register corrected: the FI's ownership of liability, risk
+    policy and authorization decisions is settled, not an open question.
+    AgentNet and FirstSi provide verification, intelligence and evidence.
+
 ### ANR-004 — canonical identity, registration and authoritative issuance
 
 - Lifecycle feed events (pull and push) carry `ownerPrincipalId`.

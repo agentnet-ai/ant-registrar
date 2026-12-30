@@ -76,7 +76,7 @@
       "detail": "register=403 resolve=404 pay=IDENTITY_MISMATCH"
     },
     {
-      "name": "7. revoked registered node: verified resolution NODE_REVOKED, payment LIFECYCLE_REVOKED, re-registration idempotent but stays revoked",
+      "name": "7. revoked registered node: verified resolution NODE_REVOKED, payment LIFECYCLE_REVOKED, re-registration refused, mirror stays Revoked",
       "ok": true,
       "detail": "NODE_REVOKED/LIFECYCLE_REVOKED/rereg=409"
     },
@@ -98,15 +98,15 @@
     {
       "name": "10. registrar down: verified resolution and the payment identity decision still answer from cached state",
       "ok": true,
-      "detail": "resolve 1.7 ms; payment authorized"
+      "detail": "resolve 1.6 ms; payment authorized"
     }
   ],
   "measurements": {
     "registration_ms": {
       "n": 41,
-      "p50": 2.97,
-      "p95": 3.62,
-      "max": 14.02
+      "p50": 2.95,
+      "p95": 3.85,
+      "max": 9.83
     }
   }
 }

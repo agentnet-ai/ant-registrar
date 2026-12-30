@@ -33,6 +33,7 @@ Legend: **Met** = implemented and tested · **Partial** · **Gap** = not impleme
 | 8.10 | Node Policy create/retrieve/versioned update, append-only | **Deferred** | No Node Policy model. |
 | 11.5 / 11.7 | Registrar compliance claims and signaling | Gap | No `/conformance` endpoint. The resolver has one to model from. |
 | — | Scope / Execution Capsules | **Schema only** | MVRS v0.1 (`docs/MVRS_v0.1.md`) defines registration, Scope Capsule and Execution Authorization Capsule records with synthetic POC fixtures and validation. Processing is out of scope. |
+| — | Authenticated Registrar identity communications | **Gap (production gate)** | Feed and issuance are authenticated. Identity API reads (nodes and owners) are neither authenticated nor signed. Required before production: HTTPS, response authenticity (mTLS or signed responses), caller authentication, fail closed. See `docs/OWNER_IDENTITY_DECISION.md`. |
 | — | Payment / economic integrations | **Deferred** | §8.10 forbids mandating them anyway. |
 
 ## Known follow-ups outside this repository
