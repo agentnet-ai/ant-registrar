@@ -14,7 +14,8 @@
     "key:revoke": "node scripts/registrar-key.js --revoke",
     "subscriber": "node scripts/lifecycle-subscriber.js",
     "mvrs:validate": "node scripts/mvrs.js validate",
-    "mvrs:fields": "node scripts/mvrs.js fields"
+    "mvrs:fields": "node scripts/mvrs.js fields",
+    "mvrs:contract": "node scripts/mvrs.js contract"
   },
   "keywords": [],
   "author": "",

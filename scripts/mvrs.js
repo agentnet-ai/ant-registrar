@@ -7,6 +7,9 @@
 //   node scripts/mvrs.js fields           print the field classification table
 //                                         (markdown) generated from the schemas;
 //                                         save it as mvrs/v0.1/FIELDS.md
+//   node scripts/mvrs.js contract         rewrite mvrs/v0.1/CONTRACT.sha256, the
+//                                         digests of the files shared with
+//                                         ant-resolver-public
 'use strict';
 
 const fs = require('fs');
@@ -41,6 +44,12 @@ function fields() {
   return true;
 }
 
+function contract() {
+  fs.writeFileSync(mvrs.CONTRACT_FILE, mvrs.contractManifest());
+  console.log(`wrote ${path.relative(process.cwd(), mvrs.CONTRACT_FILE)}`);
+  return true;
+}
+
 const [cmd, arg] = process.argv.slice(2);
-const ok = cmd === 'fields' ? fields() : cmd === 'validate' ? validate(arg) : (console.error('usage: mvrs.js validate [dir] | fields'), false);
+const ok = cmd === 'contract' ? contract() : cmd === 'fields' ? fields() : cmd === 'validate' ? validate(arg) : (console.error('usage: mvrs.js validate [dir] | fields | contract'), false);
 process.exit(ok ? 0 : 1);

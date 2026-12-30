@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### ANR-005 — principal/agent registration and scope authority
+
+- Registration API under `/v1/registrations` (`docs/REGISTRATION_CONTRACT.md`):
+  signed principal and agent requests; an agent and its Node are issued in one
+  transaction; identical repeats issue nothing. Synthetic data only by default.
+- Signed agent binding for subscribed resolvers.
+- Migration 008: `principal_registrations`, `agent_registrations`,
+  `registration_keys` (immutable).
+- MVRS: `principal-delegation` record; rails, actions and authority provenance
+  on scopes; `scopeAuthority.js` (signatures, intersection, scope checks);
+  `CONTRACT.sha256` for the copy in ant-resolver-public.
+- Fixed: the MVRS validator accepted undeclared properties named like
+  `Object.prototype` members, and canonical JSON dropped `__proto__`.
+- `e2e/registration/harness.js`: synthetic end-to-end demonstration.
+
 ### ANR-004 closeout
 
 - `e2e/identity/dev-closeout-verify.js`: verification against the local dev

@@ -79,26 +79,34 @@ const issueNode = async (auth, { ownerRef, requestedNodeId } = {}) => {
   await assertOwnerScope(auth, ownerRef);
   assertOwnerActive(auth);
 
-  const nodeId = generateNodeId();
-  await withTransaction(async (conn) => {
-    await conn.execute(
-      `INSERT INTO nodes (id, owner_id, state, created_at) VALUES (?, ?, 'Active', NOW())`,
-      [nodeId, auth.ownerId],
-    );
-    await appendEvent(conn, {
-      nodeId,
-      eventType: EVENT_ISSUED,
-      ownerId: auth.ownerId,
-      actor: auth,
-      priorState: null,
-      newState: 'Active',
-      payload: { ownerSlug: auth.ownerSlug, state: 'Active' },
-    });
-    await appendLifecycleEvent(conn, {
-      nodeId, ownerId: auth.ownerId, eventType: EVENT_ISSUED, state: 'Active', version: 1,
-    });
-  });
+  const issued = await withTransaction((conn) => issueNodeOn(conn, auth));
   notifier.kick();
+  return issued;
+};
+
+/**
+ * Issue one Node inside the caller's transaction (issueNode, and agent
+ * registration, which must create the agent and its Node atomically). The
+ * caller has authorized `auth` and calls notifier.kick() after COMMIT.
+ */
+const issueNodeOn = async (conn, auth) => {
+  const nodeId = generateNodeId();
+  await conn.execute(
+    `INSERT INTO nodes (id, owner_id, state, created_at) VALUES (?, ?, 'Active', NOW())`,
+    [nodeId, auth.ownerId],
+  );
+  await appendEvent(conn, {
+    nodeId,
+    eventType: EVENT_ISSUED,
+    ownerId: auth.ownerId,
+    actor: auth,
+    priorState: null,
+    newState: 'Active',
+    payload: { ownerSlug: auth.ownerSlug, state: 'Active' },
+  });
+  await appendLifecycleEvent(conn, {
+    nodeId, ownerId: auth.ownerId, eventType: EVENT_ISSUED, state: 'Active', version: 1,
+  });
   return {
     nodeId,
     ownerId: auth.ownerId,
@@ -276,4 +284,6 @@ const getNodeIdentities = async (nodeIds) => {
   return { found, missing };
 };
 
-module.exports = { issueNode, transitionNode, getNode, getNodeIdentity, getNodeIdentities };
+module.exports = {
+  issueNode, transitionNode, getNode, getNodeIdentity, getNodeIdentities, issueNodeOn, withTransaction, assertOwnerActive,
+};

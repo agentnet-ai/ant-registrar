@@ -24,23 +24,21 @@
         "currencies": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/currency" } },
         "perTransactionMax": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/money" },
         "dailyAggregateMax": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/money" },
-        "merchantCategoryCodes": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "allow": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[0-9]{4}$" } },
-            "deny": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[0-9]{4}$" } }
-          }
-        },
+        "paymentRails": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/paymentRail" } },
+        "actions": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/agentAction" } },
+        "allowedCounterparties": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/counterparty" }, "description": "Beneficiaries the FI permits. Absent: the FI does not restrict beneficiaries here." },
+        "merchantCategoryCodes": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/merchantCategoryCodes" },
         "countries": { "type": "array", "uniqueItems": true, "items": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/countryCode" } },
         "stepUpAboveAmount": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/money", "description": "The FI requires step-up authentication for any transaction above this amount." }
       },
       "x-mvrs": { "presence": "required", "issuer": "financial-institution" }
     },
+    "delegation": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/delegationRef", "description": "The principal-approved delegation the FI acknowledged when granting this permission. Required to publish a Scope Capsule.", "x-mvrs": { "presence": "optional", "issuer": "financial-institution" } },
     "riskPolicyRef": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/externalRef", "description": "The FI's risk policy governing this permission. Opaque to AgentNet.", "x-mvrs": { "presence": "optional", "issuer": "financial-institution" } },
     "liabilityHolder": { "const": "financial-institution", "x-mvrs": { "presence": "required", "issuer": "financial-institution" } },
     "status": { "enum": ["active", "suspended", "revoked", "expired"], "x-mvrs": { "presence": "required", "issuer": "financial-institution" } },
     "issuedAt": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp", "x-mvrs": { "presence": "required", "issuer": "financial-institution" } },
+    "effectiveAt": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp", "description": "When the permission takes effect. Absent: issuedAt.", "x-mvrs": { "presence": "optional", "issuer": "financial-institution" } },
     "expiresAt": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp", "x-mvrs": { "presence": "required", "issuer": "financial-institution" } }
   }
 }

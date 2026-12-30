@@ -1,6 +1,6 @@
 # ANS Core v2.0 Registrar Gap Matrix
 
-Status after ANR-002 (2026-12-29). This service does **not** claim ANS Registrar
+Status after ANR-005 (2026-12-30). This service does **not** claim ANS Registrar
 conformance. The matrix shows how far the implementation goes.
 
 Legend: **Met** = implemented and tested · **Partial** · **Gap** = not implemented · **Deferred** = out of ANR-002 scope by decision.
@@ -32,8 +32,10 @@ Legend: **Met** = implemented and tested · **Partial** · **Gap** = not impleme
 | 8.9 | Must not privilege publishers/ontologies | Met | No allowlists. |
 | 8.10 | Node Policy create/retrieve/versioned update, append-only | **Deferred** | No Node Policy model. |
 | 11.5 / 11.7 | Registrar compliance claims and signaling | Gap | No `/conformance` endpoint. The resolver has one to model from. |
-| — | Scope / Execution Capsules | **Schema only** | MVRS v0.1 (`docs/MVRS_v0.1.md`) defines registration, Scope Capsule and Execution Authorization Capsule records with synthetic POC fixtures and validation. Processing is out of scope. |
-| — | Authenticated Registrar identity communications | **Gap (production gate)** | Feed and issuance are authenticated. Identity API reads (nodes and owners) are neither authenticated nor signed. Required before production: HTTPS, response authenticity (mTLS or signed responses), caller authentication, fail closed. See `docs/OWNER_IDENTITY_DECISION.md`. |
+| — | Principal / agent registration | Partial | Synthetic data only (ANR-005, `docs/REGISTRATION_CONTRACT.md`). Verification references are recorded, not checked. No API to revoke an approval key. |
+| — | Scope Capsules | Partial | Built and checked here; published and resolved by ant-resolver-public (`docs/SCOPE_PUBLICATION.md` there). Synthetic data only. |
+| — | Execution Capsules | **Schema only** | MVRS v0.1 (`docs/MVRS_v0.1.md`). Processing is out of scope. |
+| — | Authenticated Registrar identity communications | **Gap (production gate)** | Feed, issuance and the agent binding (ANR-005, signed both ways) are authenticated. Identity API reads (nodes and owners) are neither authenticated nor signed. Required before production: HTTPS, response authenticity (mTLS or signed responses), caller authentication, fail closed. See `docs/OWNER_IDENTITY_DECISION.md`. |
 | — | Payment / economic integrations | **Deferred** | §8.10 forbids mandating them anyway. |
 
 ## Known follow-ups outside this repository

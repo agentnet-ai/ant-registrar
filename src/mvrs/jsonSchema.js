@@ -42,7 +42,8 @@ const equal = (a, b) => JSON.stringify(canonical(a)) === JSON.stringify(canonica
 function canonical(v) {
   if (Array.isArray(v)) return v.map(canonical);
   if (v && typeof v === 'object') {
-    return Object.keys(v).sort().reduce((o, k) => { o[k] = canonical(v[k]); return o; }, {});
+    // Null prototype: a "__proto__" key is ordinary data, never dropped.
+    return Object.keys(v).sort().reduce((o, k) => { o[k] = canonical(v[k]); return o; }, Object.create(null));
   }
   return v;
 }
@@ -132,13 +133,13 @@ function createValidator(schemaDocs) {
       if (schema.items !== undefined) value.forEach((v, i) => run(schema.items, v, `${path}/${i}`, baseId, errors));
     }
     if (value && typeof value === 'object' && !Array.isArray(value)) {
-      for (const r of schema.required || []) if (!(r in value)) errors.push({ path: `${path}/${r}`, message: 'is required' });
+      for (const r of schema.required || []) if (!Object.hasOwn(value, r)) errors.push({ path: `${path}/${r}`, message: 'is required' });
       for (const [k, deps] of Object.entries(schema.dependentRequired || {})) {
         if (k in value) for (const d of deps) if (!(d in value)) errors.push({ path: `${path}/${d}`, message: `is required when ${k} is present` });
       }
       const props = schema.properties || {};
       for (const [k, v] of Object.entries(value)) {
-        if (k in props) run(props[k], v, `${path}/${k}`, baseId, errors);
+        if (Object.hasOwn(props, k)) run(props[k], v, `${path}/${k}`, baseId, errors);
         else if (schema.additionalProperties === false) errors.push({ path: `${path}/${k}`, message: 'is not an allowed property' });
         else if (schema.additionalProperties && typeof schema.additionalProperties === 'object') run(schema.additionalProperties, v, `${path}/${k}`, baseId, errors);
       }

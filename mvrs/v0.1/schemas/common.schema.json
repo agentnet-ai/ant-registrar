@@ -81,6 +81,26 @@
         "name": { "$ref": "#/$defs/text" }
       }
     },
-    "purposeCode": { "enum": ["procurement", "accounts_payable", "travel", "subscription_management", "other"] }
+    "purposeCode": { "enum": ["procurement", "accounts_payable", "travel", "subscription_management", "other"] },
+    "paymentRail": { "enum": ["card", "ach", "stablecoin", "wire", "rtp"], "description": "How a payment is carried. Limits are always stated in an ISO 4217 currency, including for stablecoin; the FI owns any conversion." },
+    "agentAction": { "enum": ["initiate_vendor_payment", "request_refund"], "description": "What an agent may ask the FI to do. Never an authorization: the FI decides every payment." },
+    "merchantCategoryCodes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allow": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[0-9]{4}$" } },
+        "deny": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[0-9]{4}$" } }
+      }
+    },
+    "delegationRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["delegationId", "recordDigest"],
+      "properties": {
+        "delegationId": { "$ref": "#/$defs/uuid" },
+        "recordDigest": { "$ref": "#/$defs/digest" }
+      },
+      "description": "One exact principal-delegation record."
+    }
   }
 }

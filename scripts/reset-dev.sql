@@ -4,6 +4,10 @@
 SET FOREIGN_KEY_CHECKS = 0;
 
 TRUNCATE TABLE audit_log;
+-- Principal and agent registrations (migration 008).
+TRUNCATE TABLE registration_keys;
+TRUNCATE TABLE agent_registrations;
+TRUNCATE TABLE principal_registrations;
 TRUNCATE TABLE registrar_keys;
 TRUNCATE TABLE nodes;
 TRUNCATE TABLE owner_aliases;

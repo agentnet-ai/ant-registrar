@@ -6,10 +6,14 @@
 // verify, amounts sit inside the scope and FI ceilings, replay fields are
 // sane, synthetic data is marked as such).
 //
-// This is validation of registration records and fixtures. It is NOT Scope
-// or Execution processing: there is no authorization decision, no nonce
-// store, no daily-aggregate ledger and no FI call here (out of scope for
-// ANR-004).
+// This is validation of registration records and fixtures. It is NOT
+// Execution processing: there is no authorization decision, no nonce store,
+// no daily-aggregate ledger and no FI call here. Scope authority (signed
+// delegation + signed FI permission -> scope) is in scopeAuthority.js.
+//
+// SHARED: ant-resolver-public carries byte-identical copies of src/mvrs/*.js
+// and mvrs/v0.1/schemas/*.json. mvrs/v0.1/CONTRACT.sha256 lists their
+// digests; both test suites check it (npm run mvrs:contract rewrites it).
 
 'use strict';
 
@@ -29,6 +33,7 @@ const RECORD_SCHEMAS = Object.freeze({
   node: `${ID_PREFIX}node`,
   'fi-permission': `${ID_PREFIX}fi-permission`,
   'consent-disclosure': `${ID_PREFIX}consent-disclosure`,
+  'principal-delegation': `${ID_PREFIX}principal-delegation`,
   'scope-capsule': `${ID_PREFIX}scope-capsule`,
   'execution-authorization-capsule': `${ID_PREFIX}execution-authorization-capsule`,
 });
@@ -82,6 +87,25 @@ function verifyEacSignature(eac, agent) {
   } catch {
     return false;
   }
+}
+
+/**
+ * External references and parties in `records`, and those not marked
+ * synthetic. Synthetic data must be unmistakable wherever it travels.
+ */
+function syntheticMarking(records) {
+  let refs = 0;
+  const unmarked = [];
+  const see = (...ids) => { refs += 1; if (!ids.every((x) => x.startsWith('synthetic'))) unmarked.push(ids.join('/')); };
+  const walk = (v) => {
+    if (Array.isArray(v)) { v.forEach(walk); return; }
+    if (!v || typeof v !== 'object') return;
+    if (typeof v.issuer === 'string' && typeof v.ref === 'string') see(v.issuer, v.ref);
+    if (typeof v.partyId === 'string') see(v.partyId);
+    Object.values(v).forEach(walk);
+  };
+  walk(records);
+  return { refs, unmarked };
 }
 
 /**
@@ -164,18 +188,8 @@ function checkCoherence(set) {
   const env = p.environment;
   check('every record has the same environment', records.every((r) => r.environment === env), env);
   if (env === 'synthetic') {
-    const refs = [];
-    const walk = (v) => {
-      if (Array.isArray(v)) return v.forEach(walk);
-      if (v && typeof v === 'object') {
-        if (typeof v.issuer === 'string' && typeof v.ref === 'string') refs.push(v);
-        if (typeof v.partyId === 'string') refs.push({ issuer: v.partyId, ref: v.partyId });
-        Object.values(v).forEach(walk);
-      }
-    };
-    walk(records);
-    check('every external reference and party in synthetic data is marked synthetic',
-      refs.length > 0 && refs.every((r) => r.issuer.startsWith('synthetic') && r.ref.startsWith('synthetic')), `${refs.length} refs`);
+    const { refs, unmarked } = syntheticMarking(records);
+    check('every external reference and party in synthetic data is marked synthetic', refs > 0 && unmarked.length === 0, `${refs} refs`);
     const nr = e.networkRegistration;
     check('synthetic data claims no network enrollment', !nr || nr.status === 'not_enrolled');
   }
@@ -204,7 +218,20 @@ function fieldsMarkdown() {
   return `${lines.join('\n')}\n`;
 }
 
+// Files kept byte-identical in ant-registrar and ant-resolver-public.
+const CONTRACT_FILE = path.join(MVRS_DIR, 'CONTRACT.sha256');
+function contractManifest() {
+  const root = path.join(MVRS_DIR, '..', '..');
+  const files = [
+    ...fs.readdirSync(__dirname).filter((f) => f.endsWith('.js')).map((f) => `src/mvrs/${f}`),
+    ...fs.readdirSync(SCHEMA_DIR).filter((f) => f.endsWith('.schema.json')).map((f) => `mvrs/v0.1/schemas/${f}`),
+  ].sort();
+  return files.map((f) => `${crypto.createHash('sha256').update(fs.readFileSync(path.join(root, f))).digest('hex')}  ${f}\n`).join('');
+}
+
 module.exports = {
+  CONTRACT_FILE,
+  contractManifest,
   fieldsMarkdown,
   MVRS_DIR,
   SCHEMA_DIR,
@@ -222,5 +249,6 @@ module.exports = {
   transactionDigest,
   eacSignedContent,
   verifyEacSignature,
+  syntheticMarking,
   checkCoherence,
 };

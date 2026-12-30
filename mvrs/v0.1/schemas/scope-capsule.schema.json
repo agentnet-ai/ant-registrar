@@ -47,6 +47,30 @@
       "x-mvrs": { "presence": "required", "issuer": "principal" }
     },
     "purposeCodes": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/purposeCode" }, "x-mvrs": { "presence": "required", "issuer": "principal" } },
+    "actions": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/agentAction" }, "description": "Required to publish.", "x-mvrs": { "presence": "optional", "issuer": "principal" } },
+    "paymentRails": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/paymentRail" }, "description": "Required to publish.", "x-mvrs": { "presence": "optional", "issuer": "principal" } },
+    "fiRestrictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "merchantCategoryCodes": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/merchantCategoryCodes" },
+        "countries": { "type": "array", "uniqueItems": true, "items": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/countryCode" } },
+        "stepUpAboveAmount": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/money" }
+      },
+      "description": "FI restrictions the principal does not narrow, carried verbatim from the FI permission so that none is lost. Must be present when the permission has any.",
+      "x-mvrs": { "presence": "optional", "issuer": "financial-institution" }
+    },
+    "authority": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["delegation", "fiPermissionDigest"],
+      "properties": {
+        "delegation": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/delegationRef" },
+        "fiPermissionDigest": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/digest" }
+      },
+      "description": "The two signed records this scope is the intersection of, by digest. Required to publish.",
+      "x-mvrs": { "presence": "optional", "issuer": "agentnet" }
+    },
     "allowedCounterparties": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/counterparty" }, "description": "Absent: any counterparty the FI permission allows.", "x-mvrs": { "presence": "optional", "issuer": "principal" } },
     "validFrom": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp", "x-mvrs": { "presence": "required", "issuer": "principal" } },
     "validUntil": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp", "x-mvrs": { "presence": "required", "issuer": "principal" } },

@@ -22,6 +22,7 @@ function createFakeDb() {
   let state = {
     owners: [], owner_aliases: [], nodes: [], audit_log: [], registrar_keys: [], seq: 0,
     lifecycle_events: [], feed_head: 0, lifecycle_subscriptions: [],
+    principal_registrations: [], agent_registrations: [], registration_keys: [],
   };
   const statements = [];
   let pendingFailure = null;
@@ -172,6 +173,43 @@ function createFakeDb() {
       const r = state.lifecycle_subscriptions.find((x) => x.id === params[0]);
       if (r) r.last_pull_at = Date.now();
       return [{ affectedRows: r ? 1 : 0 }];
+    }
+
+    // ── registrations (migration 008) ──
+    const insert = (table, uniques) => {
+      const cols = /\(([^)]*)\) VALUES/.exec(sql)[1].split(',').map((c) => c.trim());
+      const row = Object.fromEntries(cols.map((c, i) => [c, params[i]]));
+      for (const u of uniques) {
+        if (state[table].some((r) => u.every((c) => r[c] === row[c]))) {
+          throw Object.assign(new Error(`Duplicate entry for key '${table}.uq'`), { code: 'ER_DUP_ENTRY' });
+        }
+      }
+      state[table].push(row);
+      return [{ affectedRows: 1 }];
+    };
+    if (sql === 'SELECT owner_id FROM owners WHERE owner_id = ? FOR UPDATE') return [[{ owner_id: params[0] }]];
+    if (sql.startsWith('INSERT INTO principal_registrations')) return insert('principal_registrations', [['principal_id'], ['owner_id'], ['request_digest']]);
+    if (sql.startsWith('INSERT INTO agent_registrations')) return insert('agent_registrations', [['agent_id'], ['node_id'], ['request_digest']]);
+    if (sql.startsWith('INSERT INTO registration_keys')) {
+      const r = insert('registration_keys', [['public_key_x'], ['principal_id', 'key_id']]);
+      state.registration_keys.at(-1).status = 'active';
+      return r;
+    }
+    if (sql === 'SELECT request_digest, record_json, record_digest FROM principal_registrations WHERE principal_id = ?') {
+      return [state.principal_registrations.filter((r) => r.principal_id === params[0]).map(clone)];
+    }
+    if (/^SELECT key_id, holder_id, public_key_x FROM registration_keys|^SELECT holder_id, key_id, public_key_x FROM registration_keys/.test(sql)) {
+      return [state.registration_keys.filter((r) => r.principal_id === params[0] && r.holder_type === 'representative' && r.status === 'active').map(clone)];
+    }
+    if (sql.startsWith('SELECT a.record_json, a.record_digest, a.principal_id')) {
+      const byRequest = sql.includes('a.request_digest = ?');
+      return [state.agent_registrations
+        .filter((r) => (byRequest ? r.request_digest : r.agent_id) === params[0] && (params.length < 2 || r.principal_id === params[1]))
+        .map((r) => {
+          const n = state.nodes.find((x) => x.id === r.node_id);
+          const o = ownerById(n.owner_id);
+          return { ...clone(r), state: n.state, lifecycle_version: n.lifecycle_version, owner_status: o.status, owner_principal_id: o.owner_principal_id };
+        })];
     }
 
     throw new Error(`fakeDb: unrecognized SQL: ${sql}`);

@@ -30,7 +30,7 @@ const failed = (set) => mvrs.checkCoherence(set).filter((c) => !c.ok).map((c) =>
 
 test('schemas load and compile under the strict validator', () => {
   const schemas = mvrs.loadSchemas();
-  assert.equal(schemas.length, 10);
+  assert.equal(schemas.length, 11);
   for (const id of Object.values(mvrs.RECORD_SCHEMAS)) assert.ok(mvrs.validator().has(id), id);
 });
 

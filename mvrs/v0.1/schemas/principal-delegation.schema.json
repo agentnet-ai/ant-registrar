@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agentnet:mvrs:0.1:principal-delegation",
+  "title": "MVRS v0.1 Principal delegation",
+  "description": "What a principal's authorized representative explicitly delegates to one agent, signed by that representative's registered approval key. It is one of the two sources of a Scope Capsule's authority; the FI permission is the other. Single use: it backs exactly one scope version.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["mvrsVersion", "recordType", "environment", "delegationId", "principalId", "agentId", "nodeId", "fi", "approvedBy", "statement", "actions", "paymentRails", "purposeCodes", "limits", "validFrom", "validUntil", "approvedAt"],
+  "properties": {
+    "mvrsVersion": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/mvrsVersion", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "recordType": { "const": "principal-delegation", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "environment": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/environment", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "delegationId": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid", "x-mvrs": { "presence": "required", "issuer": "principal" } },
+    "principalId": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "agentId": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "nodeId": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "fi": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/partyRef", "description": "The FI this delegation is addressed to.", "x-mvrs": { "presence": "required", "issuer": "principal" } },
+    "approvedBy": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid", "description": "representativeId of the active authorized representative who signs.", "x-mvrs": { "presence": "required", "issuer": "principal" } },
+    "statement": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/text", "description": "What the representative was shown and approved. Synthetic data must say so.", "x-mvrs": { "presence": "required", "issuer": "principal" } },
+    "actions": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/agentAction" }, "x-mvrs": { "presence": "required", "issuer": "principal" } },
+    "paymentRails": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/paymentRail" }, "x-mvrs": { "presence": "required", "issuer": "principal" } },
+    "purposeCodes": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/purposeCode" }, "x-mvrs": { "presence": "required", "issuer": "principal" } },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["perTransaction", "dailyAggregate"],
+      "properties": {
+        "perTransaction": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/money" },
+        "dailyAggregate": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/money" },
+        "dailyWindowTimeZone": { "type": "string", "pattern": "^[A-Za-z_]+(/[A-Za-z_]+)*$", "description": "IANA zone defining the daily window. Default UTC." }
+      },
+      "x-mvrs": { "presence": "required", "issuer": "principal" }
+    },
+    "allowedCounterparties": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/counterparty" }, "description": "Absent: any counterparty the FI permission allows.", "x-mvrs": { "presence": "optional", "issuer": "principal" } },
+    "validFrom": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp", "x-mvrs": { "presence": "required", "issuer": "principal" } },
+    "validUntil": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp", "x-mvrs": { "presence": "required", "issuer": "principal" } },
+    "approvedAt": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp", "x-mvrs": { "presence": "required", "issuer": "principal" } }
+  }
+}

@@ -66,10 +66,12 @@ Generated from the schemas by `npm run mvrs:fields`; `test/mvrs.test.js` fails i
 | `agentId` | required | registrar |  |
 | `instrumentRef` | required | financial-institution | yes |
 | `restrictions` | required | financial-institution | yes |
+| `delegation` | optional | financial-institution | yes |
 | `riskPolicyRef` | optional | financial-institution | yes |
 | `liabilityHolder` | required | financial-institution | yes |
 | `status` | required | financial-institution | yes |
 | `issuedAt` | required | financial-institution | yes |
+| `effectiveAt` | optional | financial-institution | yes |
 | `expiresAt` | required | financial-institution | yes |
 
 ## MVRS v0.1 Network registration profile (optional)
@@ -95,6 +97,26 @@ Generated from the schemas by `npm run mvrs:fields`; `test/mvrs.test.js` fails i
 | `lifecycleVersion` | required | registrar |  |
 | `issuedAt` | required | registrar |  |
 | `stateChangedAt` | conditional: lifecycleVersion is greater than 1 | registrar |  |
+
+## MVRS v0.1 Principal delegation
+
+| Field | Presence | Issued by | External |
+|---|---|---|---|
+| `delegationId` | required | principal |  |
+| `principalId` | required | registrar |  |
+| `agentId` | required | registrar |  |
+| `nodeId` | required | registrar |  |
+| `fi` | required | principal |  |
+| `approvedBy` | required | principal |  |
+| `statement` | required | principal |  |
+| `actions` | required | principal |  |
+| `paymentRails` | required | principal |  |
+| `purposeCodes` | required | principal |  |
+| `limits` | required | principal |  |
+| `allowedCounterparties` | optional | principal |  |
+| `validFrom` | required | principal |  |
+| `validUntil` | required | principal |  |
+| `approvedAt` | required | principal |  |
 
 ## MVRS v0.1 Principal registration
 
@@ -125,6 +147,10 @@ Generated from the schemas by `npm run mvrs:fields`; `test/mvrs.test.js` fails i
 | `fiPermission` | required | financial-institution | yes |
 | `limits` | required | principal |  |
 | `purposeCodes` | required | principal |  |
+| `actions` | optional | principal |  |
+| `paymentRails` | optional | principal |  |
+| `fiRestrictions` | optional | financial-institution | yes |
+| `authority` | optional | agentnet |  |
 | `allowedCounterparties` | optional | principal |  |
 | `validFrom` | required | principal |  |
 | `validUntil` | required | principal |  |

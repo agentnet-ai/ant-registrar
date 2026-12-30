@@ -54,6 +54,7 @@ The field-by-field classification is in **`mvrs/v0.1/FIELDS.md`**.
 | `principal` | The legal person (organization or individual) on whose behalf agents act. | Identity verification by an external verifier, with its reference. At least one authorized representative, each with authority evidence. At least one FI relationship. `registrationNumber` is conditional on organization; consent records are conditional on individual. |
 | `agent` | One software agent acting for one principal. | Operator: `principal_operated` or `third_party`; `operatorAgreement` is conditional on third party. Declared purpose codes. Ed25519 execution keys as public JWKs only (`d` is rejected). Bound to one Registrar Node. |
 | `node` | The Registrar-issued Node addressing the agent. | `issuer` is the constant `ant-registrar`. `ownerPrincipalId` is the canonical owner. Lifecycle state and version follow the ANR-003 feed. |
+| `principal-delegation` | What the principal's representative delegates to the agent, signed with their approval key (ANR-005). | Actions, rails, purposes, limits, optional vendor list, validity. Names the FI, the agent and the Node. |
 | `fi-permission` | AgentNet's copy of what the FI permitted. | FI-issued permission and instrument references (tokenized, never a PAN). Restrictions are the ceiling a scope may narrow and never widen. Optional FI risk-policy reference. `liabilityHolder: financial-institution`. |
 | `consent-disclosure` | Evidence that a representative accepted a specific disclosure. | Disclosure document, version and digest. Consent scope. Method. Evidence reference. |
 | `scope-capsule` | What the representative approved the agent to do. | Per-transaction and daily-aggregate limits. Purposes, optional counterparty allowlist and validity window. Approval provenance: who approved, method, when, evidence, and an FI acknowledgement (conditional on `signed_attestation`). Versioned: v≥2 requires `supersedes`. `contentDigest` covers everything except `contentDigest` and `status`. |
@@ -86,7 +87,22 @@ registration records is internally consistent. It covers:
 - **Execution:** the key is active and registered; the signature verifies; the lifetime equals `ttlSeconds` and is at most 300 s; FI-demanded step-up is present.
 - **Synthetic hygiene:** one environment across the set; every reference and party is marked `synthetic`; no network enrollment is claimed.
 
-These checks validate records. **They are not Scope or Execution processing.**
+### Scope authority (ANR-005)
+
+A published scope is the intersection of a signed `principal-delegation` and a
+signed `fi-permission`, and may be narrower but never wider than either.
+`src/mvrs/scopeAuthority.js` builds the scope and checks one; the scope's
+`authority` block records the digests of both sources. FI restrictions with no
+scope equivalent (MCC, countries, step-up threshold) are carried verbatim in
+`fiRestrictions`. See `REGISTRATION_CONTRACT.md`, and `SCOPE_PUBLICATION.md` in
+ant-resolver-public.
+
+`src/mvrs/` and `mvrs/v0.1/schemas/` are shared byte for byte with
+ant-resolver-public. After a change, run `npm run mvrs:contract`, copy both
+directories and `mvrs/v0.1/CONTRACT.sha256`, and run both test suites: each
+fails if its copy does not match the manifest.
+
+The coherence checks validate records. **They are not Execution processing.**
 There is no authorization decision, nonce store, daily-aggregate ledger or FI
 integration, all of which are out of scope for ANR-004. The daily-aggregate
 check covers a single transaction only.
