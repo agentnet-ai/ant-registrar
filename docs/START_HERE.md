@@ -24,7 +24,7 @@ npm run key:issue -- --owner-slug <owner> --label "<caller>"   # credential is p
 - `npm start`
 - `npm run reset:dev` (dev only)
 - `npm test`
-- `npm run db:migrate`
+- `npm run db:migrate` (existing database: `DATABASE_MIGRATION_PREFLIGHT.md` first, mandatory)
 - `npm run key:issue` / `key:list` / `key:revoke`
 
 Mutations need `Authorization: Bearer antrk_…`; see `docs/REGISTRAR_FOUNDATION.md`.

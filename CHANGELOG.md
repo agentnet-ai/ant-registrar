@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ### ANR-005 closeout
 
+- Mandatory migration preflight: a failed backup or restore verification stops
+  the migration (`docs/DATABASE_MIGRATION_PREFLIGHT.md`), with the corrected
+  MySQL backup procedure.
+- ANR-REC-001 recorded with its requirement and the source of its measurement.
 - Two mandatory controls recorded for ANR-006, and ANR-REC-001 carried forward
   (`docs/ANR-006_ENTRY_CONTROLS.md`).
 - `e2e/registration/dev-closeout-verify.js`: verification against the local dev

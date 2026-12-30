@@ -31,14 +31,25 @@ approved before revocation, in particular after a key compromise.
 Evidence: `e2e/registration/harness.js`, step 12, and
 `e2e/registration/dev-closeout-verify.js`.
 
-## Carried forward: ANR-REC-001 (authorization recovery latency)
+## ANR-REC-001: authorization recovery latency
 
-Preserved as **open**. Its text is not in any AgentNet repository, so only the
-identifier and subject are recorded here; the owner of the item should add its
-wording. Nothing in ANR-005 changes or closes it.
+Status: **open**. Required before production acceptance.
 
-Related facts, not a restatement of the item: payment authorization and scope
-verification fail closed once lifecycle state is older than
-`LIFECYCLE_MAX_STALENESS_MS` (default 60 s), and resume after the next
-successful pull (`REGISTRAR_LIFECYCLE_PULL_INTERVAL_MS`, default 15 s) or push.
-See `LIFECYCLE_CONTRACT.md`.
+**Requirement:**
+
+1. Improve the measured 14.7-second authorization recovery period.
+2. Preserve fail-closed behavior.
+3. Validate p50/p95/p99 recovery performance before production acceptance.
+
+**The measurement:** 14.7 s from the Registrar being reachable again to payment
+being authorized again, after an outage longer than the staleness bound. It is a
+single sample from the local development environment (ANR-003, 2026-12-29:
+`e2e/lifecycle/results/dev-subscription-results.json`, produced by
+`e2e/lifecycle/dev-subscription-verify.js`), so it says nothing about the
+distribution yet.
+
+**Context:** authorization and scope verification are denied once lifecycle
+state is older than `LIFECYCLE_MAX_STALENESS_MS` (default 60 s). They resume
+after the next successful feed confirmation; the resolver pulls every
+`REGISTRAR_LIFECYCLE_PULL_INTERVAL_MS` (default 15 s). See
+`LIFECYCLE_CONTRACT.md`. No target value has been set.

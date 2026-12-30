@@ -134,6 +134,9 @@ Events written before migration 004 keep their original payload and have
 
 ## Database baseline
 
+On an existing database, a verified backup is mandatory before migrating:
+`DATABASE_MIGRATION_PREFLIGHT.md`.
+
 ```bash
 npm run db:migrate
 ```
