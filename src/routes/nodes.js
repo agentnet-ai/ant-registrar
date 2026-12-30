@@ -9,6 +9,7 @@ const router = Router();
 const ownerRefFrom = (body) => ({
   ownerId: body?.ownerId ?? body?.owner_id,
   ownerSlug: body?.ownerSlug ?? body?.owner_slug,
+  ownerPrincipalId: body?.ownerPrincipalId ?? body?.owner_principal_id,
 });
 
 // Issue a node. Authenticated; the owner comes from the registrar key.

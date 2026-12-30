@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agentnet:mvrs:0.1:common",
+  "title": "MVRS v0.1 common definitions",
+  "description": "Shared value types for the Minimum Viable Registration Schema. Amounts are integers in minor units; no floating-point numbers appear anywhere, so records have one canonical JSON form (sorted keys, no whitespace) for digests and signatures.",
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "description": "Lower-case random (version 4) UUID."
+    },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "environment": {
+      "enum": ["synthetic", "sandbox", "production"],
+      "description": "synthetic: generated test data with no real party behind it. sandbox: a real counterparty's test system. production: live."
+    },
+    "mvrsVersion": { "const": "0.1" },
+    "text": { "type": "string", "minLength": 1, "maxLength": 512 },
+    "countryCode": { "type": "string", "pattern": "^[A-Z]{2}$", "description": "ISO 3166-1 alpha-2." },
+    "currency": { "type": "string", "pattern": "^[A-Z]{3}$", "description": "ISO 4217." },
+    "money": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["currency", "amountMinor"],
+      "properties": {
+        "currency": { "$ref": "#/$defs/currency" },
+        "amountMinor": { "type": "integer", "minimum": 0, "maximum": 1000000000000, "description": "Amount in the currency's minor unit (USD cents)." }
+      }
+    },
+    "digest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["alg", "value"],
+      "properties": {
+        "alg": { "const": "sha-256" },
+        "value": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      },
+      "description": "SHA-256 over the canonical JSON of the bound object."
+    },
+    "partyRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["partyId", "partyType"],
+      "properties": {
+        "partyId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9:._-]{1,127}$" },
+        "partyType": {
+          "enum": ["financial-institution", "identity-verifier", "step-up-provider", "card-network", "risk-intelligence", "agent-operator", "government-registry"]
+        },
+        "name": { "$ref": "#/$defs/text" }
+      }
+    },
+    "externalRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["issuer", "ref"],
+      "properties": {
+        "issuer": { "type": "string", "pattern": "^[a-z0-9][a-z0-9:._-]{1,127}$", "description": "partyId of the issuing party." },
+        "ref": { "type": "string", "minLength": 1, "maxLength": 256, "description": "Opaque identifier assigned by the issuer. AgentNet stores it; it does not interpret it." },
+        "issuedAt": { "$ref": "#/$defs/timestamp" }
+      },
+      "description": "Reference to an artifact issued OUTSIDE AgentNet (FI, verifier, network, step-up provider). Never a credential, account number or PAN."
+    },
+    "evidenceRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["evidenceId", "kind", "digest", "capturedAt"],
+      "properties": {
+        "evidenceId": { "$ref": "#/$defs/uuid" },
+        "kind": { "enum": ["authority_document", "signed_attestation", "disclosure_acceptance", "operator_agreement", "approval_record", "verification_report"] },
+        "digest": { "$ref": "#/$defs/digest" },
+        "capturedAt": { "$ref": "#/$defs/timestamp" },
+        "storedBy": { "const": "agentnet", "description": "AgentNet retains the evidence; the record carries only its digest." }
+      }
+    },
+    "counterparty": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["counterpartyId", "name"],
+      "properties": {
+        "counterpartyId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9:._-]{1,127}$" },
+        "name": { "$ref": "#/$defs/text" }
+      }
+    },
+    "purposeCode": { "enum": ["procurement", "accounts_payable", "travel", "subscription_management", "other"] }
+  }
+}

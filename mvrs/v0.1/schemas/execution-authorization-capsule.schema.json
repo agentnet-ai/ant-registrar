@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agentnet:mvrs:0.1:execution-authorization-capsule",
+  "title": "MVRS v0.1 Execution Authorization Capsule",
+  "description": "One agent's request to execute one transaction under one exact Scope Capsule version, signed with a registered execution key, and the FI's authorization response for it. Single-use: a nonce, a short lifetime and the transaction digest prevent replay and substitution. The agent signs the fields listed in docs/MVRS_v0.1.md (signed content); the FI's response, step-up result, network profile and risk signals are attached after signing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["mvrsVersion", "recordType", "environment", "eacId", "scope", "principalId", "agentId", "nodeId", "executionKeyId", "transaction", "transactionDigest", "issuedAt", "expiresAt", "replay", "agentSignature", "fiAuthorization", "status"],
+  "properties": {
+    "mvrsVersion": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/mvrsVersion", "x-mvrs": { "presence": "required", "issuer": "agent" } },
+    "recordType": { "const": "execution-authorization-capsule", "x-mvrs": { "presence": "required", "issuer": "agent" } },
+    "environment": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/environment", "x-mvrs": { "presence": "required", "issuer": "agent" } },
+    "eacId": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid", "x-mvrs": { "presence": "required", "issuer": "agent" } },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scopeCapsuleId", "version", "contentDigest"],
+      "properties": {
+        "scopeCapsuleId": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid" },
+        "version": { "type": "integer", "minimum": 1 },
+        "contentDigest": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/digest" }
+      },
+      "description": "Binds to one exact Scope Capsule version.",
+      "x-mvrs": { "presence": "required", "issuer": "agent" }
+    },
+    "principalId": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "agentId": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "nodeId": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "executionKeyId": { "type": "string", "pattern": "^[A-Za-z0-9._-]{8,64}$", "x-mvrs": { "presence": "required", "issuer": "agent-operator" } },
+    "transaction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["transactionRef", "amount", "counterparty", "purposeCode", "initiatedAt"],
+      "properties": {
+        "transactionRef": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{4,128}$" },
+        "amount": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/money" },
+        "counterparty": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/counterparty" },
+        "purposeCode": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/purposeCode" },
+        "description": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/text" },
+        "initiatedAt": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp" }
+      },
+      "x-mvrs": { "presence": "required", "issuer": "agent" }
+    },
+    "transactionDigest": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/digest", "description": "SHA-256 of the canonical JSON of transaction.", "x-mvrs": { "presence": "required", "issuer": "agent" } },
+    "issuedAt": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp", "x-mvrs": { "presence": "required", "issuer": "agent" } },
+    "expiresAt": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp", "x-mvrs": { "presence": "required", "issuer": "agent" } },
+    "replay": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nonce", "singleUse", "ttlSeconds"],
+      "properties": {
+        "nonce": { "type": "string", "pattern": "^[A-Za-z0-9_-]{22,86}$", "description": "At least 128 random bits, base64url. A verifier records (agentId, nonce) until expiresAt and refuses a repeat." },
+        "singleUse": { "const": true },
+        "ttlSeconds": { "type": "integer", "minimum": 1, "maximum": 300, "description": "expiresAt - issuedAt, at most 5 minutes." }
+      },
+      "x-mvrs": { "presence": "required", "issuer": "agent" }
+    },
+    "agentSignature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["alg", "keyId", "value"],
+      "properties": {
+        "alg": { "const": "Ed25519" },
+        "keyId": { "type": "string", "pattern": "^[A-Za-z0-9._-]{8,64}$" },
+        "value": { "type": "string", "pattern": "^[A-Za-z0-9_-]{86}$", "description": "base64url Ed25519 signature over the canonical JSON of the signed content." }
+      },
+      "x-mvrs": { "presence": "required", "issuer": "agent" }
+    },
+    "fiAuthorization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fi", "decision", "constraints"],
+      "properties": {
+        "fi": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/partyRef" },
+        "decision": { "enum": ["pending", "approved", "declined"] },
+        "authorizationRef": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/externalRef" },
+        "decidedAt": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp" },
+        "constraints": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["stepUpRequired"],
+          "properties": {
+            "stepUpRequired": { "type": "boolean" },
+            "approvedAmount": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/money" },
+            "settleBy": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp" },
+            "fiConstraintRefs": { "type": "array", "uniqueItems": true, "items": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/externalRef" } }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "decision": { "enum": ["approved", "declined"] } }, "required": ["decision"] },
+          "then": { "required": ["authorizationRef", "decidedAt"] }
+        }
+      ],
+      "description": "The FI's response. Only the FI authorizes; AgentNet records the decision and its reference.",
+      "x-mvrs": { "presence": "required", "issuer": "financial-institution" }
+    },
+    "stepUp": {
+      "$ref": "urn:agentnet:mvrs:0.1:step-up-authentication",
+      "x-mvrs": { "presence": "conditional", "condition": "fiAuthorization.constraints.stepUpRequired is true", "issuer": "step-up-provider" }
+    },
+    "networkRegistration": {
+      "$ref": "urn:agentnet:mvrs:0.1:network-registration",
+      "x-mvrs": { "presence": "optional", "issuer": "card-network" }
+    },
+    "riskIntelligence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["provider", "signalRef", "advisory", "observedAt"],
+        "properties": {
+          "provider": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/partyRef" },
+          "signalRef": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/externalRef" },
+          "advisory": { "const": true, "description": "Risk intelligence (for example FirstSi) informs the FI. It never authorizes a payment." },
+          "observedAt": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp" }
+        }
+      },
+      "x-mvrs": { "presence": "optional", "issuer": "risk-intelligence" }
+    },
+    "status": { "enum": ["requested", "authorized", "declined", "consumed", "expired", "revoked"], "x-mvrs": { "presence": "required", "issuer": "agentnet" } }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "fiAuthorization": { "properties": { "constraints": { "properties": { "stepUpRequired": { "const": true } }, "required": ["stepUpRequired"] } }, "required": ["constraints"] } },
+        "required": ["fiAuthorization"]
+      },
+      "then": { "required": ["stepUp"] }
+    }
+  ]
+}

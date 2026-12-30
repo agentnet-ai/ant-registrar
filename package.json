@@ -12,7 +12,9 @@
     "key:issue": "node scripts/registrar-key.js",
     "key:list": "node scripts/registrar-key.js --list",
     "key:revoke": "node scripts/registrar-key.js --revoke",
-    "subscriber": "node scripts/lifecycle-subscriber.js"
+    "subscriber": "node scripts/lifecycle-subscriber.js",
+    "mvrs:validate": "node scripts/mvrs.js validate",
+    "mvrs:fields": "node scripts/mvrs.js fields"
   },
   "keywords": [],
   "author": "",

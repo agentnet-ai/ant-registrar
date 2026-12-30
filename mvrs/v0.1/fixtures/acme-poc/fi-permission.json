@@ -1,0 +1,57 @@
+{
+  "mvrsVersion": "0.1",
+  "recordType": "fi-permission",
+  "environment": "synthetic",
+  "permissionId": "e27f1e18-8f5a-42d0-ae3a-4439ced49114",
+  "fi": {
+    "partyId": "synthetic-fi-first-example-bank",
+    "partyType": "financial-institution",
+    "name": "Synthetic First Example Bank (nonproduction)"
+  },
+  "permissionRef": {
+    "issuer": "synthetic-fi-first-example-bank",
+    "ref": "synthetic-permission-acme-agent01-0001",
+    "issuedAt": "2026-12-20T00:00:00Z"
+  },
+  "principalId": "4d11fcd4-f628-4534-96a0-beebf6aa578a",
+  "agentId": "31d50596-0bf2-4859-930f-cef2078521e5",
+  "instrumentRef": {
+    "issuer": "synthetic-fi-first-example-bank",
+    "ref": "synthetic-instrument-token-0001"
+  },
+  "restrictions": {
+    "currencies": [
+      "USD"
+    ],
+    "perTransactionMax": {
+      "currency": "USD",
+      "amountMinor": 100000
+    },
+    "dailyAggregateMax": {
+      "currency": "USD",
+      "amountMinor": 500000
+    },
+    "merchantCategoryCodes": {
+      "allow": [
+        "5111",
+        "5943",
+        "5044"
+      ]
+    },
+    "countries": [
+      "US"
+    ],
+    "stepUpAboveAmount": {
+      "currency": "USD",
+      "amountMinor": 25000
+    }
+  },
+  "riskPolicyRef": {
+    "issuer": "synthetic-fi-first-example-bank",
+    "ref": "synthetic-risk-policy-agentic-commerce-v1"
+  },
+  "liabilityHolder": "financial-institution",
+  "status": "active",
+  "issuedAt": "2026-12-20T00:00:00Z",
+  "expiresAt": "2027-12-20T00:00:00Z"
+}

@@ -53,6 +53,9 @@ function toWireEvent(row) {
     seq: Number(row.feed_seq),
     nodeId: row.node_id,
     ownerId: row.owner_id == null ? null : Number(row.owner_id),
+    // Canonical owner identity (ANR-004). Joined at read time: a principal is
+    // immutable (migration 007), so the join is exact for historical events.
+    ownerPrincipalId: row.owner_principal_id || null,
     eventType: row.event_type,
     priorState: row.prior_state || null,
     state: row.lifecycle_state,
@@ -78,11 +81,12 @@ async function readFeed({ after = 0, limit = MAX_PAGE } = {}) {
   const size = Math.min(MAX_PAGE, Math.max(1, Math.floor(Number(limit) || MAX_PAGE)));
   const headSeq = await getHeadSeq();
   const [rows] = await db.getPool().query(
-    `SELECT feed_seq, node_id, owner_id, event_type, prior_state, lifecycle_state,
-            lifecycle_version, reason_code, changed_at
-       FROM lifecycle_events
-      WHERE feed_seq > ? AND feed_seq <= ?
-      ORDER BY feed_seq ASC
+    `SELECT e.feed_seq, e.node_id, e.owner_id, o.owner_principal_id, e.event_type, e.prior_state,
+            e.lifecycle_state, e.lifecycle_version, e.reason_code, e.changed_at
+       FROM lifecycle_events e
+       LEFT JOIN owners o ON o.owner_id = e.owner_id
+      WHERE e.feed_seq > ? AND e.feed_seq <= ?
+      ORDER BY e.feed_seq ASC
       LIMIT ?`,
     [from, headSeq, size],
   );

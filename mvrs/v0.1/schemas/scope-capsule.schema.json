@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agentnet:mvrs:0.1:scope-capsule",
+  "title": "MVRS v0.1 Scope Capsule",
+  "description": "What a principal's representative approved an agent to do, within an FI permission: amount limits, purposes, counterparties and validity, with approval provenance. Immutable per version; a change is a new version that supersedes the previous one. contentDigest binds Execution Authorization Capsules to one exact version.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["mvrsVersion", "recordType", "environment", "scopeCapsuleId", "version", "principalId", "agentId", "nodeId", "fiPermission", "limits", "purposeCodes", "validFrom", "validUntil", "approval", "contentDigest", "status"],
+  "properties": {
+    "mvrsVersion": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/mvrsVersion", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "recordType": { "const": "scope-capsule", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "environment": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/environment", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "scopeCapsuleId": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid", "x-mvrs": { "presence": "required", "issuer": "agentnet" } },
+    "version": { "type": "integer", "minimum": 1, "x-mvrs": { "presence": "required", "issuer": "agentnet" } },
+    "supersedes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "contentDigest"],
+      "properties": {
+        "version": { "type": "integer", "minimum": 1 },
+        "contentDigest": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/digest" }
+      },
+      "x-mvrs": { "presence": "conditional", "condition": "version is greater than 1", "issuer": "agentnet" }
+    },
+    "principalId": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "agentId": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "nodeId": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "fiPermission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["permissionId", "permissionRef"],
+      "properties": {
+        "permissionId": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid" },
+        "permissionRef": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/externalRef" }
+      },
+      "x-mvrs": { "presence": "required", "issuer": "financial-institution" }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["perTransaction", "dailyAggregate"],
+      "properties": {
+        "perTransaction": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/money" },
+        "dailyAggregate": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/money" },
+        "dailyWindowTimeZone": { "type": "string", "pattern": "^[A-Za-z_]+(/[A-Za-z_]+)*$", "description": "IANA zone defining the daily window. Default UTC." }
+      },
+      "x-mvrs": { "presence": "required", "issuer": "principal" }
+    },
+    "purposeCodes": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/purposeCode" }, "x-mvrs": { "presence": "required", "issuer": "principal" } },
+    "allowedCounterparties": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/counterparty" }, "description": "Absent: any counterparty the FI permission allows.", "x-mvrs": { "presence": "optional", "issuer": "principal" } },
+    "validFrom": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp", "x-mvrs": { "presence": "required", "issuer": "principal" } },
+    "validUntil": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp", "x-mvrs": { "presence": "required", "issuer": "principal" } },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["approvedBy", "approvalMethod", "approvedAt", "approvalEvidence"],
+      "properties": {
+        "approvedBy": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid", "description": "representativeId of an active authorized representative." },
+        "approvalMethod": { "enum": ["fi_channel", "signed_attestation"], "description": "fi_channel: approved inside the FI's own channel. signed_attestation: approved through AgentNet and then acknowledged by the FI." },
+        "approvedAt": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp" },
+        "approvalEvidence": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/evidenceRef" },
+        "fiAcknowledgementRef": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/externalRef", "description": "The FI's confirmation that this scope is within its permission." },
+        "consentRecordId": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "approvalMethod": { "const": "signed_attestation" } }, "required": ["approvalMethod"] },
+          "then": { "required": ["fiAcknowledgementRef"] }
+        }
+      ],
+      "description": "Approval provenance. fiAcknowledgementRef is conditional: required when approvalMethod is signed_attestation.",
+      "x-mvrs": { "presence": "required", "issuer": "principal" }
+    },
+    "contentDigest": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/digest", "description": "SHA-256 of the canonical JSON of this record without contentDigest and status.", "x-mvrs": { "presence": "required", "issuer": "agentnet" } },
+    "status": { "enum": ["draft", "active", "suspended", "revoked", "expired"], "x-mvrs": { "presence": "required", "issuer": "agentnet" } }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "version": { "minimum": 2 } }, "required": ["version"] },
+      "then": { "required": ["supersedes"] }
+    }
+  ]
+}

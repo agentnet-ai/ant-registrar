@@ -1,0 +1,11 @@
+{
+  "mvrsVersion": "0.1",
+  "recordType": "node",
+  "environment": "synthetic",
+  "nodeId": "3fd9a389-a710-432a-81e1-11b9b8f70dce",
+  "ownerPrincipalId": "4d11fcd4-f628-4534-96a0-beebf6aa578a",
+  "issuer": "ant-registrar",
+  "state": "Active",
+  "lifecycleVersion": 1,
+  "issuedAt": "2026-12-15T16:09:00Z"
+}

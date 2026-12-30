@@ -100,7 +100,8 @@ test('feed read returns public wire events in order, paged, with head', async ()
   assert.deepEqual(r2.body.events.map((e) => [e.seq, e.state, e.reasonCode]), [[3, 'Revoked', 'key_compromise']]);
   assert.equal(r2.body.caughtUp, true);
   for (const e of [...r.body.events, ...r2.body.events]) {
-    assert.deepEqual(Object.keys(e).sort(), ['changedAt', 'eventType', 'nodeId', 'ownerId', 'priorState', 'reasonCode', 'seq', 'state', 'version']);
+    assert.deepEqual(Object.keys(e).sort(), ['changedAt', 'eventType', 'nodeId', 'ownerId', 'ownerPrincipalId', 'priorState', 'reasonCode', 'seq', 'state', 'version']);
+    assert.match(e.ownerPrincipalId, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   }
 });
 

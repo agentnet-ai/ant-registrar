@@ -1,0 +1,35 @@
+{
+  "mvrsVersion": "0.1",
+  "recordType": "consent-disclosure",
+  "environment": "synthetic",
+  "consentRecordId": "502e585e-0fa8-4108-95bd-6bd86e7d24ee",
+  "principalId": "4d11fcd4-f628-4534-96a0-beebf6aa578a",
+  "representativeId": "dc6752c6-6c67-4978-9c45-ecec5ccda46a",
+  "disclosure": {
+    "documentId": "synthetic-agentnet-agent-payments-disclosure",
+    "version": "0.1",
+    "digest": {
+      "alg": "sha-256",
+      "value": "44744a11c929742b9c61cb1be53711eccd93bb580a8b76e9eb5c64a3e5f1b57d"
+    },
+    "language": "en-US"
+  },
+  "consentScope": [
+    "agent_registration",
+    "scope_capsule",
+    "execution_authorization",
+    "risk_intelligence_sharing"
+  ],
+  "method": "e_signature",
+  "consentedAt": "2026-12-15T16:05:00Z",
+  "evidence": {
+    "evidenceId": "e6ba7177-9dc0-4e79-aeac-82058dcbfb5c",
+    "kind": "disclosure_acceptance",
+    "digest": {
+      "alg": "sha-256",
+      "value": "56fa4814f44e93d87da690144c4e8e0795da841595564bf98108840c1bbe4657"
+    },
+    "capturedAt": "2026-12-15T16:05:00Z",
+    "storedBy": "agentnet"
+  }
+}

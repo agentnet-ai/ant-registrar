@@ -1,0 +1,123 @@
+{
+  "mvrsVersion": "0.1",
+  "recordType": "execution-authorization-capsule",
+  "environment": "synthetic",
+  "eacId": "7c872783-f1e9-4c82-a1e6-d54a23871ee4",
+  "scope": {
+    "scopeCapsuleId": "afbe2d81-d092-49dc-b575-b757b7adc995",
+    "version": 1,
+    "contentDigest": {
+      "alg": "sha-256",
+      "value": "f4cd22b98e93f072f38f9e2ac574b6e2ebb0e160bf4d5c1f5327a6959dc832c7"
+    }
+  },
+  "principalId": "4d11fcd4-f628-4534-96a0-beebf6aa578a",
+  "agentId": "31d50596-0bf2-4859-930f-cef2078521e5",
+  "nodeId": "3fd9a389-a710-432a-81e1-11b9b8f70dce",
+  "executionKeyId": "acme-agent-01-key-1",
+  "transaction": {
+    "transactionRef": "synthetic-acme-po-2027-0001",
+    "amount": {
+      "currency": "USD",
+      "amountMinor": 47500
+    },
+    "counterparty": {
+      "counterpartyId": "synthetic-vendor-b",
+      "name": "Synthetic Vendor B"
+    },
+    "purposeCode": "procurement",
+    "description": "Office supplies order (synthetic)",
+    "initiatedAt": "2027-01-15T15:00:00Z"
+  },
+  "transactionDigest": {
+    "alg": "sha-256",
+    "value": "4449e466e604152b55d961fc3a97591e131583eaf712faca397eff56d9259cb0"
+  },
+  "issuedAt": "2027-01-15T15:00:05Z",
+  "expiresAt": "2027-01-15T15:02:05Z",
+  "replay": {
+    "nonce": "vLi2dspsJTNcPIQc4o_VoZ82",
+    "singleUse": true,
+    "ttlSeconds": 120
+  },
+  "agentSignature": {
+    "alg": "Ed25519",
+    "keyId": "acme-agent-01-key-1",
+    "value": "rZ3kNjbIOKhbbbyWNace66RjEiK24FIzKS3gM5IR3frwh6zh5-4oKNaDyG7JM5lXu9qQNNZ1fwZCa8aZPQ8mDg"
+  },
+  "fiAuthorization": {
+    "fi": {
+      "partyId": "synthetic-fi-first-example-bank",
+      "partyType": "financial-institution",
+      "name": "Synthetic First Example Bank (nonproduction)"
+    },
+    "decision": "approved",
+    "authorizationRef": {
+      "issuer": "synthetic-fi-first-example-bank",
+      "ref": "synthetic-auth-0001",
+      "issuedAt": "2027-01-15T15:01:10Z"
+    },
+    "decidedAt": "2027-01-15T15:01:10Z",
+    "constraints": {
+      "stepUpRequired": true,
+      "approvedAmount": {
+        "currency": "USD",
+        "amountMinor": 47500
+      },
+      "settleBy": "2027-01-16T15:00:00Z"
+    }
+  },
+  "stepUp": {
+    "profile": "mvrs.step-up-authentication/0.1",
+    "provider": {
+      "partyId": "synthetic-step-up-provider",
+      "partyType": "step-up-provider",
+      "name": "Synthetic Step-up Provider (nonproduction)"
+    },
+    "subject": {
+      "subjectType": "representative",
+      "subjectId": "dc6752c6-6c67-4978-9c45-ecec5ccda46a"
+    },
+    "method": "passkey",
+    "assuranceLevel": "aal2",
+    "challengeRef": {
+      "issuer": "synthetic-step-up-provider",
+      "ref": "synthetic-challenge-0001",
+      "issuedAt": "2027-01-15T15:00:20Z"
+    },
+    "resultRef": {
+      "issuer": "synthetic-step-up-provider",
+      "ref": "synthetic-result-0001",
+      "issuedAt": "2027-01-15T15:00:48Z"
+    },
+    "result": "passed",
+    "completedAt": "2027-01-15T15:00:48Z",
+    "boundTransactionDigest": {
+      "alg": "sha-256",
+      "value": "4449e466e604152b55d961fc3a97591e131583eaf712faca397eff56d9259cb0"
+    }
+  },
+  "networkRegistration": {
+    "profile": "mvrs.network-registration/0.1",
+    "network": "visa",
+    "status": "not_enrolled",
+    "asOf": "2027-01-15T15:00:00Z"
+  },
+  "riskIntelligence": [
+    {
+      "provider": {
+        "partyId": "synthetic-risk-intelligence",
+        "partyType": "risk-intelligence",
+        "name": "Synthetic Risk Intelligence (nonproduction)"
+      },
+      "signalRef": {
+        "issuer": "synthetic-risk-intelligence",
+        "ref": "synthetic-signal-0001",
+        "issuedAt": "2027-01-15T15:00:30Z"
+      },
+      "advisory": true,
+      "observedAt": "2027-01-15T15:00:30Z"
+    }
+  ],
+  "status": "authorized"
+}

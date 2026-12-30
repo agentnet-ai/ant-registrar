@@ -32,7 +32,7 @@ Legend: **Met** = implemented and tested · **Partial** · **Gap** = not impleme
 | 8.9 | Must not privilege publishers/ontologies | Met | No allowlists. |
 | 8.10 | Node Policy create/retrieve/versioned update, append-only | **Deferred** | No Node Policy model. |
 | 11.5 / 11.7 | Registrar compliance claims and signaling | Gap | No `/conformance` endpoint. The resolver has one to model from. |
-| — | Scope / Execution Capsules | **Deferred** | Out of scope. |
+| — | Scope / Execution Capsules | **Schema only** | MVRS v0.1 (`docs/MVRS_v0.1.md`) defines registration, Scope Capsule and Execution Authorization Capsule records with synthetic POC fixtures and validation. Processing is out of scope. |
 | — | Payment / economic integrations | **Deferred** | §8.10 forbids mandating them anyway. |
 
 ## Known follow-ups outside this repository
@@ -44,9 +44,12 @@ Legend: **Met** = implemented and tested · **Partial** · **Gap** = not impleme
   versioned, gapless lifecycle feed and pushes it to subscribed resolvers;
   `ant-resolver-public` and `ant-resolver-sandbox` mirror it and enforce it on
   every resolution path (`docs/LIFECYCLE_CONTRACT.md`).
-- Owner identity: this registrar issues the canonical owner principal id
-  (migration 007, `docs/OWNER_IDENTITY_DECISION.md`); consumers bind to it.
-- Still open (deprecated, ANR-004): `ant-resolver-public` issues its own nodes
-  (`/v1/publish/node-request`) rather than delegating to this registrar. Such
-  nodes now fail closed for payment (`LIFECYCLE_UNKNOWN`). Migration
-  recommendation: ant-resolver-public `docs/REGISTRAR_ISSUANCE_CONSOLIDATION.md`.
+- Owner identity (resolved, ANR-004): this registrar issues the canonical
+  owner principal id (migration 007). It carries it on the lifecycle feed and
+  accepts it as an issuance assertion. Resolvers and the capsulizer bind to it
+  and enforce it (`docs/OWNER_IDENTITY_DECISION.md`).
+- Node issuance (resolved, ANR-004): this registrar is the **sole** Node
+  issuer. `ant-resolver-public` `/v1/publish/node-request` now registers
+  Registrar-issued nodes after verifying them through the Identity API. Its
+  local issuance was removed (ant-resolver-public
+  `docs/REGISTRAR_ISSUANCE_CONSOLIDATION.md`).

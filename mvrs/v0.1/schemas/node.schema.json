@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agentnet:mvrs:0.1:node",
+  "title": "MVRS v0.1 Node identity and lifecycle",
+  "description": "Registration view of a Node exactly as ant-registrar issues and governs it (docs/LIFECYCLE_CONTRACT.md). Every field is Registrar-issued; no other party may create or alter one.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["mvrsVersion", "recordType", "environment", "nodeId", "ownerPrincipalId", "issuer", "state", "lifecycleVersion", "issuedAt"],
+  "properties": {
+    "mvrsVersion": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/mvrsVersion", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "recordType": { "const": "node", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "environment": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/environment", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "nodeId": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "ownerPrincipalId": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "issuer": { "const": "ant-registrar", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "state": { "enum": ["Active", "Inactive", "Retired", "Revoked"], "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "lifecycleVersion": { "type": "integer", "minimum": 1, "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "issuedAt": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "stateChangedAt": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp", "x-mvrs": { "presence": "conditional", "condition": "lifecycleVersion is greater than 1", "issuer": "registrar" } }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "lifecycleVersion": { "minimum": 2 } }, "required": ["lifecycleVersion"] },
+      "then": { "required": ["stateChangedAt"] }
+    }
+  ]
+}

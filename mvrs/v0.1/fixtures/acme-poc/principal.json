@@ -1,0 +1,73 @@
+{
+  "mvrsVersion": "0.1",
+  "recordType": "principal",
+  "environment": "synthetic",
+  "principalId": "4d11fcd4-f628-4534-96a0-beebf6aa578a",
+  "principalType": "organization",
+  "legalName": "Acme Purchasing LLC",
+  "jurisdiction": {
+    "country": "US",
+    "region": "DE"
+  },
+  "registrationNumber": {
+    "issuer": "synthetic-state-registry",
+    "ref": "synthetic-de-llc-0000001"
+  },
+  "identityVerification": {
+    "verifier": {
+      "partyId": "synthetic-kyb-verifier",
+      "partyType": "identity-verifier",
+      "name": "Synthetic KYB Verifier (nonproduction)"
+    },
+    "verificationRef": {
+      "issuer": "synthetic-kyb-verifier",
+      "ref": "synthetic-kyb-report-acme-0001",
+      "issuedAt": "2026-12-10T14:00:00Z"
+    },
+    "method": "kyb",
+    "assuranceLevel": "substantial",
+    "verifiedAt": "2026-12-10T14:00:00Z",
+    "expiresAt": "2027-12-10T14:00:00Z"
+  },
+  "authorizedRepresentatives": [
+    {
+      "representativeId": "dc6752c6-6c67-4978-9c45-ecec5ccda46a",
+      "name": "Pat Synthetic",
+      "role": "Purchasing Director",
+      "authorityEvidence": {
+        "evidenceId": "d2ae2dc7-e482-4ace-8eb5-4d86a8920ed1",
+        "kind": "authority_document",
+        "digest": {
+          "alg": "sha-256",
+          "value": "e1d91e92d841bb35ebf740883e566434a620976ef6c2de93cbe2dccdcf743406"
+        },
+        "capturedAt": "2026-12-10T15:00:00Z",
+        "storedBy": "agentnet"
+      },
+      "identityVerificationRef": {
+        "issuer": "synthetic-kyb-verifier",
+        "ref": "synthetic-kyc-report-rep-0001",
+        "issuedAt": "2026-12-10T14:30:00Z"
+      },
+      "status": "active"
+    }
+  ],
+  "fiRelationships": [
+    {
+      "fi": {
+        "partyId": "synthetic-fi-first-example-bank",
+        "partyType": "financial-institution",
+        "name": "Synthetic First Example Bank (nonproduction)"
+      },
+      "relationshipRef": {
+        "issuer": "synthetic-fi-first-example-bank",
+        "ref": "synthetic-customer-ref-acme-0001"
+      }
+    }
+  ],
+  "consentRecordIds": [
+    "502e585e-0fa8-4108-95bd-6bd86e7d24ee"
+  ],
+  "status": "active",
+  "registeredAt": "2026-12-15T16:00:00Z"
+}

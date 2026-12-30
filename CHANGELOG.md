@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### ANR-004 — canonical identity, registration and authoritative issuance
+
+- Lifecycle feed events (pull and push) carry `ownerPrincipalId`.
+- `POST /nodes` and `POST /nodes/:id/state` accept an `owner_principal_id`
+  assertion; a principal other than the key owner's is refused 403
+  `OWNER_SCOPE_MISMATCH` before anything is issued or changed.
+- `GET /v1/owners/principal/:principalId` (400 `OWNER_PRINCIPAL_INVALID` for
+  a non-UUID).
+- MVRS v0.1 (`docs/MVRS_v0.1.md`): JSON Schemas for principal, agent, node,
+  FI permission, consent and disclosure, Scope Capsule and Execution
+  Authorization Capsule, with optional step-up and network-registration
+  profiles. Every field is classified required, optional or conditional and
+  attributed to its issuer (`mvrs/v0.1/FIELDS.md`, generated). Includes a
+  dependency-free strict validator, coherence checks, and synthetic Acme
+  Purchasing POC fixtures (`npm run mvrs:validate`). Schema and validation
+  only: no Scope or Execution processing.
+- `e2e/identity/harness.js`: cross-repo identity and registration validation.
+  The lifecycle harness (scenario I) and the bench were updated for ANR-004.
+- `docs/OWNER_IDENTITY_DECISION.md` is final; `LIFECYCLE_CONTRACT.md` and
+  `ANS_REGISTRAR_GAPS.md` were updated.
+
 ### ANR-003 reconciliation
 
 - Migration 007: `owners.owner_principal_id`, a stable, opaque

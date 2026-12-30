@@ -1,5 +1,5 @@
 const { Router } = require('express');
-const { resolveOwner, resolveOwnerById } = require('../services/ownerService');
+const { resolveOwner, resolveOwnerById, resolveOwnerByPrincipal } = require('../services/ownerService');
 const { sendMappedError } = require('../utils/httpErrorMap');
 
 const router = Router();
@@ -7,6 +7,16 @@ const router = Router();
 router.get('/id/:ownerId', async (req, res) => {
   try {
     const owner = await resolveOwnerById(req.params.ownerId);
+    res.json(owner);
+  } catch (err) {
+    sendMappedError(res, err);
+  }
+});
+
+// Canonical owner identity lookup (ANR-004).
+router.get('/principal/:principalId', async (req, res) => {
+  try {
+    const owner = await resolveOwnerByPrincipal(req.params.principalId);
     res.json(owner);
   } catch (err) {
     sendMappedError(res, err);

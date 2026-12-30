@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agentnet:mvrs:0.1:network-registration",
+  "title": "MVRS v0.1 Network registration profile (optional)",
+  "description": "An agent's registration status with a payment network or rail (Visa, Mastercard or other). Status is asserted only from network-issued references: enrolled requires the network's enrollment reference. A record with status not_enrolled claims nothing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["profile", "network", "status", "asOf"],
+  "properties": {
+    "profile": { "const": "mvrs.network-registration/0.1", "x-mvrs": { "presence": "required", "issuer": "agentnet" } },
+    "network": { "enum": ["visa", "mastercard", "other"], "x-mvrs": { "presence": "required", "issuer": "card-network" } },
+    "networkName": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/text", "x-mvrs": { "presence": "conditional", "condition": "network is other", "issuer": "card-network" } },
+    "programRef": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/externalRef", "description": "The network's agent program identifier, if the network assigns one.", "x-mvrs": { "presence": "optional", "issuer": "card-network" } },
+    "status": { "enum": ["not_enrolled", "pending", "enrolled", "suspended"], "x-mvrs": { "presence": "required", "issuer": "card-network" } },
+    "agentEnrollmentRef": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/externalRef", "x-mvrs": { "presence": "conditional", "condition": "status is enrolled or suspended", "issuer": "card-network" } },
+    "tokenRef": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/externalRef", "description": "Network token reference for the instrument. Never a PAN.", "x-mvrs": { "presence": "optional", "issuer": "card-network" } },
+    "asOf": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp", "x-mvrs": { "presence": "required", "issuer": "agentnet" } }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "network": { "const": "other" } }, "required": ["network"] },
+      "then": { "required": ["networkName"] }
+    },
+    {
+      "if": { "properties": { "status": { "enum": ["enrolled", "suspended"] } }, "required": ["status"] },
+      "then": { "required": ["agentEnrollmentRef"] }
+    }
+  ]
+}

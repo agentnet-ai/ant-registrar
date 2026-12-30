@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agentnet:mvrs:0.1:fi-permission",
+  "title": "MVRS v0.1 FI permission reference",
+  "description": "AgentNet's record of a permission the financial institution granted. The FI owns the permission, its risk policy, every authorization response and the liability; AgentNet only represents what the FI approved and retains the evidence. Restrictions here are the FI's ceiling: a Scope Capsule may narrow them, never widen them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["mvrsVersion", "recordType", "environment", "permissionId", "fi", "permissionRef", "principalId", "agentId", "instrumentRef", "restrictions", "liabilityHolder", "status", "issuedAt", "expiresAt"],
+  "properties": {
+    "mvrsVersion": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/mvrsVersion", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "recordType": { "const": "fi-permission", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "environment": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/environment", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "permissionId": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid", "x-mvrs": { "presence": "required", "issuer": "agentnet" } },
+    "fi": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/partyRef", "x-mvrs": { "presence": "required", "issuer": "financial-institution" } },
+    "permissionRef": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/externalRef", "description": "The FI's own identifier for this permission.", "x-mvrs": { "presence": "required", "issuer": "financial-institution" } },
+    "principalId": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "agentId": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "instrumentRef": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/externalRef", "description": "FI-issued tokenized instrument reference. Never a PAN or account number.", "x-mvrs": { "presence": "required", "issuer": "financial-institution" } },
+    "restrictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["currencies", "perTransactionMax", "dailyAggregateMax"],
+      "properties": {
+        "currencies": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/currency" } },
+        "perTransactionMax": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/money" },
+        "dailyAggregateMax": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/money" },
+        "merchantCategoryCodes": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "allow": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[0-9]{4}$" } },
+            "deny": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[0-9]{4}$" } }
+          }
+        },
+        "countries": { "type": "array", "uniqueItems": true, "items": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/countryCode" } },
+        "stepUpAboveAmount": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/money", "description": "The FI requires step-up authentication for any transaction above this amount." }
+      },
+      "x-mvrs": { "presence": "required", "issuer": "financial-institution" }
+    },
+    "riskPolicyRef": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/externalRef", "description": "The FI's risk policy governing this permission. Opaque to AgentNet.", "x-mvrs": { "presence": "optional", "issuer": "financial-institution" } },
+    "liabilityHolder": { "const": "financial-institution", "x-mvrs": { "presence": "required", "issuer": "financial-institution" } },
+    "status": { "enum": ["active", "suspended", "revoked", "expired"], "x-mvrs": { "presence": "required", "issuer": "financial-institution" } },
+    "issuedAt": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp", "x-mvrs": { "presence": "required", "issuer": "financial-institution" } },
+    "expiresAt": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp", "x-mvrs": { "presence": "required", "issuer": "financial-institution" } }
+  }
+}

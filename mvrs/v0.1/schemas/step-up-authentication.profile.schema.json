@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agentnet:mvrs:0.1:step-up-authentication",
+  "title": "MVRS v0.1 Step-up authentication profile (optional, provider-neutral)",
+  "description": "Result of a step-up authentication a provider performed for one transaction. Provider-neutral: any provider (for example Koard) maps its challenge and result identifiers onto challengeRef and resultRef. AgentNet records the result; it does not authenticate. boundTransactionDigest ties the result to exactly one Execution Authorization Capsule transaction.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["profile", "provider", "subject", "method", "assuranceLevel", "challengeRef", "resultRef", "result", "completedAt", "boundTransactionDigest"],
+  "properties": {
+    "profile": { "const": "mvrs.step-up-authentication/0.1", "x-mvrs": { "presence": "required", "issuer": "agentnet" } },
+    "provider": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/partyRef", "x-mvrs": { "presence": "required", "issuer": "step-up-provider" } },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["subjectType", "subjectId"],
+      "properties": {
+        "subjectType": { "enum": ["representative"] },
+        "subjectId": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid" }
+      },
+      "description": "Who authenticated: always a human representative of the principal, never the agent.",
+      "x-mvrs": { "presence": "required", "issuer": "principal" }
+    },
+    "method": { "enum": ["passkey", "biometric", "otp", "push_approval", "other"], "x-mvrs": { "presence": "required", "issuer": "step-up-provider" } },
+    "assuranceLevel": { "enum": ["aal1", "aal2", "aal3"], "description": "NIST SP 800-63B authenticator assurance level.", "x-mvrs": { "presence": "required", "issuer": "step-up-provider" } },
+    "challengeRef": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/externalRef", "x-mvrs": { "presence": "required", "issuer": "step-up-provider" } },
+    "resultRef": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/externalRef", "x-mvrs": { "presence": "required", "issuer": "step-up-provider" } },
+    "result": { "enum": ["passed", "failed"], "x-mvrs": { "presence": "required", "issuer": "step-up-provider" } },
+    "completedAt": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp", "x-mvrs": { "presence": "required", "issuer": "step-up-provider" } },
+    "boundTransactionDigest": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/digest", "x-mvrs": { "presence": "required", "issuer": "agentnet" } }
+  }
+}

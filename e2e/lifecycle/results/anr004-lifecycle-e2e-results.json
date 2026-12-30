@@ -1,0 +1,229 @@
+{
+  "checks": [
+    {
+      "name": "capsulizer issued nodes through the registrar with its Bearer key",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "issuance events pushed to the resolver (delivered_seq = head)",
+      "ok": true,
+      "detail": "delivered 470 / head 470"
+    },
+    {
+      "name": "A. every sequential revocation reached the resolver mirror",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "A. revoked capsules stop resolving after propagation (n=100)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "A2. burst revocations committed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B. pushes were failing (registrar recorded the failures)",
+      "ok": true,
+      "detail": "attempts=6 last_error=UNREACHABLE"
+    },
+    {
+      "name": "B. every missed revocation recovered by the reconciliation pull",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "C. registrar persisted failed deliveries while the resolver was down",
+      "ok": true,
+      "detail": "attempts=1 last_error=UNREACHABLE"
+    },
+    {
+      "name": "C. restarted resolver caught up from its persisted cursor",
+      "ok": true,
+      "detail": "285 ms after process start"
+    },
+    {
+      "name": "C. down-time revocations enforced on all paths after restart",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "D. full duplicate replay from seq 0: nothing reactivated",
+      "ok": true,
+      "detail": "430 revoked"
+    },
+    {
+      "name": "D. a signed stale/forged \"Active\" event cannot reactivate a revoked node",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "D. unsigned push rejected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "D. registrar refuses reactivation (409)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "E. concurrent transitions accepted or rejected cleanly",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "E. resolver mirror equals registrar state and version for every node",
+      "ok": true,
+      "detail": "470 nodes, 0 mismatches"
+    },
+    {
+      "name": "E. resolver cursor equals registrar head",
+      "ok": true,
+      "detail": "982 / 982"
+    },
+    {
+      "name": "G. Inactive/Retired capsules still resolve (unchanged); Active too",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "G. query (historical) never returns revoked capsules",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "G. routing index counts exclude revoked nodes",
+      "ok": true,
+      "detail": "15 = 15"
+    },
+    {
+      "name": "F. verified node resolves and identity is cached (TTL 10 min)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "F. verified Inactive/Retired still rejected (unchanged)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "F. revocation enforced while identity cache is still fresh",
+      "ok": true,
+      "detail": "9.8 ms after ack"
+    },
+    {
+      "name": "H. Active + current feed → payment authorized",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "H. revoked → LIFECYCLE_REVOKED, not discoverable",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "H. Inactive → LIFECYCLE_NOT_ACTIVE",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "H. node unknown to the registrar (never registered) → LIFECYCLE_UNKNOWN",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "H. registrar unreachable past max staleness → LIFECYCLE_STALE (fail closed); discovery unchanged",
+      "ok": true,
+      "detail": "feed=stale age=7149ms"
+    },
+    {
+      "name": "H. feed current again after registrar returns → authorized",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "I. issuance by principal returns the asserted principal (response shape unchanged)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "I. resolver owner bound to its registrar principal under an unrelated local id (idempotent)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "I. bound owner resolves its own nodes (principal agrees)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "I. numeric-id collision: denied NODE_NOT_IN_NAMESPACE both unbound (ANR-004: no legacy fallback) and bound to another principal",
+      "ok": true,
+      "detail": "unbound=404 bound=404"
+    },
+    {
+      "name": "I. an existing binding cannot be changed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "I. capsulizer: another owner's principal refused by the registrar, unbound owner refused locally, bound owner writes with its principal",
+      "ok": true,
+      "detail": "scope=OWNER_SCOPE_MISMATCH unbound=OWNER_PRINCIPAL_UNBOUND"
+    }
+  ],
+  "measurements": {
+    "sequential_commit_to_mirror_ms": {
+      "n": 200,
+      "p50": 1,
+      "p95": 3,
+      "p99": 6,
+      "max": 9,
+      "mean": 1.47
+    },
+    "sequential_ack_to_mirror_ms": {
+      "n": 200,
+      "p50": 1.13,
+      "p95": 3.52,
+      "p99": 6.04,
+      "max": 8.88,
+      "mean": 1.44
+    },
+    "ack_to_first_denied_resolution_ms": {
+      "n": 100,
+      "p50": 1.91,
+      "p95": 2.65,
+      "p99": 3.02,
+      "max": 4.09,
+      "mean": 2.03
+    },
+    "burst100_commit_to_mirror_ms": {
+      "n": 100,
+      "p50": 22,
+      "p95": 38,
+      "p99": 41,
+      "max": 52,
+      "mean": 22.87
+    },
+    "missed_push_recovery_commit_to_mirror_ms": {
+      "n": 10,
+      "p50": 7752,
+      "p95": 13009,
+      "p99": 13009,
+      "max": 13009,
+      "mean": 7639.7
+    },
+    "restart_process_start_to_converged_ms": 284.6,
+    "registrar_delivery_after_restart": {
+      "attempts": 1,
+      "last_error": "UNREACHABLE",
+      "delivered_seq": 870,
+      "head": 900
+    },
+    "revocation_while_cached_ack_to_denied_ms": 9.77
+  }
+}

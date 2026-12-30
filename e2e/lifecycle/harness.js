@@ -3,7 +3,9 @@
 //
 // Real processes: ant-registrar (src/server.js) and ant-resolver-public
 // (src/index.js), each on its own scratch MySQL database on the local server;
-// node issuance through ant-capsulizer's real registrarClient. Every
+// node issuance through ant-capsulizer's real registrarClient, by owner
+// principal (ANR-004: the resolver owner is explicitly bound to its Registrar
+// principal and deliberately has a DIFFERENT local numeric id). Every
 // connection setting is explicit, so no repository .env can redirect it.
 // All scratch databases are dropped at the end.
 'use strict';
@@ -81,7 +83,7 @@ async function json(method, url, body, headers = {}) {
   return { status: r.status, body: await r.json().catch(() => null) };
 }
 
-let admin; let regPool; let resPool; let key; let REG_OWNER; let O;
+let admin; let regPool; let resPool; let key; let REG_OWNER; let REG_PRINCIPAL; let O;
 const mirrorState = async (id) => { const [r] = await resPool.query('SELECT lifecycle_state s, lifecycle_version v FROM registrar_node_lifecycle WHERE node_id = ?', [id]); return r[0] || null; };
 const revoke = (id, state = 'Revoked') => json('POST', `${REG_URL}/nodes/${id}/state`, { state, reason_code: 'anr003_e2e' }, { authorization: `Bearer ${key}` });
 const capsulesCount = async (id, hist = false) => (await json('POST', `${RES_URL}/v1/resolve/capsules`, { owner_id: O, nodeId: id, include_historical: hist })).body.count;
@@ -90,11 +92,11 @@ async function issueNodes(n) {
   const { issueNode } = require(`${CAP}/src/clients/registrarClient`);
   const ids = [];
   for (let i = 0; i < n; i += 1) {
-    const r = await issueNode({ owner_id: REG_OWNER, owner_slug: 'ant-worker' });
+    const r = await issueNode({ owner_principal_id: REG_PRINCIPAL });
     ids.push(r.nodeId);
   }
   for (const id of ids) {
-    await resPool.query('INSERT INTO nodes (id, node_uri, domain, owner_slug, owner_id) VALUES (?,?,?,?,?)', [id, `agentnet://node/${id}`, 'repo', 'ant-worker', O]);
+    await resPool.query('INSERT INTO nodes (id, node_uri, domain, owner_slug, owner_id, registrar_owner_principal_id) VALUES (?,?,?,?,?,?)', [id, `agentnet://node/${id}`, 'repo', 'ant-worker', O, REG_PRINCIPAL]);
     await resPool.query(
       `INSERT INTO capsules (capsule_uri, node_id, owner_id, type, capsule_json, search_text, status, authority_class, is_authoritative, \`rank\`, produced_at, harvested_at)
        VALUES (?,?,?,'doc',?,?, 'active','publisher_reference',1,1,NOW(),NOW())`,
@@ -113,8 +115,9 @@ async function main() {
     await require(`${REG}/scripts/migrate`).runMigrations(regConn);
     // Migration 001 seeds 'agentnet'; add the capsulizer's owner.
     await regConn.query("INSERT IGNORE INTO owners (owner_slug, display_name, status) VALUES ('ant-worker', 'ANT Worker', 'active')");
-    const [[o]] = await regConn.query("SELECT owner_id FROM owners WHERE owner_slug = 'ant-worker'");
+    const [[o]] = await regConn.query("SELECT owner_id, owner_principal_id FROM owners WHERE owner_slug = 'ant-worker'");
     REG_OWNER = Number(o.owner_id);
+    REG_PRINCIPAL = o.owner_principal_id;
   } finally { await regConn.end(); }
   regPool = mysql.createPool({ ...DB, database: REG_DB, connectionLimit: 4 });
   key = (await require(`${REG}/src/services/registrarKeyService`).issueKey((s, p) => regPool.query(s, p), { ownerSlug: 'ant-worker', label: 'anr003-e2e' })).credential;
@@ -123,15 +126,17 @@ async function main() {
   // Resolver scratch DB through its own db:init (schema + full sequence incl. 013).
   await run(RES, ['scripts/initDb.js'], baseEnv(RES_DB));
   resPool = mysql.createPool({ ...DB, database: RES_DB, connectionLimit: 6 });
-  // Registrar and resolver owner registries share owner ids (identity
-  // verification compares them), as the capsulizer assumes.
-  await resPool.query("INSERT INTO owners (owner_id, owner_slug) VALUES (?, 'ant-worker')", [REG_OWNER]);
-  O = REG_OWNER;
+  // ANR-004: numeric owner ids are local to each system. The resolver owner
+  // gets an id unrelated to the registrar's and is bound to the registrar
+  // owner PRINCIPAL; only the principal is compared across systems.
+  O = REG_OWNER + 7000;
+  await resPool.query("INSERT INTO owners (owner_id, owner_slug) VALUES (?, 'ant-worker')", [O]);
 
   startProc('registrar', REG, 'src/server.js', regEnv());
   startProc('resolver', RES, 'src/index.js', resEnv());
   await waitHttp(`${REG_URL}/health`);
   await waitHttp(`${RES_URL}/health`);
+  await run(RES, ['scripts/owner-principal.js', '--bind', '--owner-id', String(O), '--registrar-owner-slug', 'ant-worker'], resEnv());
 
   process.env.REGISTRAR_BASE_URL = REG_URL;
   process.env.REGISTRAR_API_KEY = key;
@@ -303,7 +308,7 @@ async function main() {
   check('H. Inactive → LIFECYCLE_NOT_ACTIVE', (await st(ina)).payment.reason === 'LIFECYCLE_NOT_ACTIVE');
   const localOnly = 'c0030000-0000-4000-8000-000000000001';
   await resPool.query("INSERT INTO nodes (id, node_uri, domain, owner_slug, owner_id) VALUES (?,?,'local','ant-worker',?)", [localOnly, `agentnet://node/${localOnly}`, O]);
-  check('H. resolver-issued node (unknown to registrar) → LIFECYCLE_UNKNOWN', (await st(localOnly)).payment.reason === 'LIFECYCLE_UNKNOWN');
+  check('H. node unknown to the registrar (never registered) → LIFECYCLE_UNKNOWN', (await st(localOnly)).payment.reason === 'LIFECYCLE_UNKNOWN');
   await stopProc('registrar');
   await sleep(6500);
   const stale = await st(payNode);
@@ -314,18 +319,16 @@ async function main() {
   await sleep(2000);
   check('H. feed current again after registrar returns → authorized', (await st(payNode)).payment.authorized === true);
 
-  // ── I. Canonical owner identity (ANR-003 reconciliation) ──
+  // ── I. Canonical owner identity (ANR-003 reconciliation; ANR-004 mandatory binding) ──
   const UUIDV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-  const [[regOwnerRow]] = await regPool.query('SELECT owner_principal_id AS p FROM owners WHERE owner_id = ?', [REG_OWNER]);
-  const issuedI = await require(`${CAP}/src/clients/registrarClient`).issueNode({ owner_id: REG_OWNER, owner_slug: 'ant-worker' });
-  check('I. issuance response unchanged except for the added owner principal id',
-    UUIDV4.test(regOwnerRow.p) && issuedI.ownerPrincipalId === regOwnerRow.p && issuedI.ownerId === REG_OWNER && issuedI.state === 'Active' && issuedI.lifecycleVersion === 1
+  const issuedI = await require(`${CAP}/src/clients/registrarClient`).issueNode({ owner_principal_id: REG_PRINCIPAL });
+  check('I. issuance by principal returns the asserted principal (response shape unchanged)',
+    UUIDV4.test(REG_PRINCIPAL) && issuedI.ownerPrincipalId === REG_PRINCIPAL && issuedI.ownerId === REG_OWNER && issuedI.state === 'Active' && issuedI.lifecycleVersion === 1
     && Object.keys(issuedI).sort().join(',') === 'lifecycleVersion,nodeId,ownerId,ownerPrincipalId,ownerSlug,state');
-  await run(RES, ['scripts/owner-principal.js', '--bind', '--owner-id', String(O)], resEnv());
-  await run(RES, ['scripts/owner-principal.js', '--bind', '--owner-id', String(O)], resEnv()); // idempotent
+  await run(RES, ['scripts/owner-principal.js', '--bind', '--owner-id', String(O), '--registrar-owner-slug', 'ant-worker'], resEnv()); // idempotent
   const [[boundRow]] = await resPool.query('SELECT registrar_owner_principal_id AS p FROM owners WHERE owner_id = ?', [O]);
-  check('I. resolver owner explicitly bound to its registrar principal (idempotent)', boundRow.p === regOwnerRow.p);
-  check('I. bound owner still resolves its own nodes (numeric + principal agree)',
+  check('I. resolver owner bound to its registrar principal under an unrelated local id (idempotent)', boundRow.p === REG_PRINCIPAL && O !== REG_OWNER);
+  check('I. bound owner resolves its own nodes (principal agrees)',
     (await json('POST', `${RES_URL}/v1/resolve/node`, { owner_id: O, node_id: payNode })).status === 200);
 
   // Collision: a local owner whose numeric id equals another registrar owner's id.
@@ -336,32 +339,33 @@ async function main() {
   const rivalNode = (await json('POST', `${REG_URL}/nodes`, {}, { authorization: `Bearer ${rivalKey}` })).body.nodeId;
   await resPool.query("INSERT INTO owners (owner_id, owner_slug) VALUES (?, 'impostor')", [R]);
   await resPool.query("INSERT INTO nodes (id, node_uri, domain, owner_slug, owner_id) VALUES (?,?,'rival','impostor',?)", [rivalNode, `agentnet://node/${rivalNode}`, R]);
-  const legacy = await json('POST', `${RES_URL}/v1/resolve/node`, { owner_id: R, node_id: rivalNode });
+  const unbound = await json('POST', `${RES_URL}/v1/resolve/node`, { owner_id: R, node_id: rivalNode });
   await run(RES, ['scripts/owner-principal.js', '--bind', '--owner-id', String(R), '--registrar-owner-slug', 'third'], resEnv());
   const guarded = await json('POST', `${RES_URL}/v1/resolve/node`, { owner_id: R, node_id: rivalNode });
-  check('I. numeric-id collision: unbound owner is served (legacy), bound owner is denied NODE_NOT_IN_NAMESPACE (identity cache hit)',
-    legacy.status === 200 && guarded.status === 404 && guarded.body.code === 'NODE_NOT_IN_NAMESPACE', `legacy=${legacy.status} bound=${guarded.status}`);
+  check('I. numeric-id collision: denied NODE_NOT_IN_NAMESPACE both unbound (ANR-004: no legacy fallback) and bound to another principal',
+    unbound.status === 404 && unbound.body.code === 'NODE_NOT_IN_NAMESPACE' && guarded.status === 404 && guarded.body.code === 'NODE_NOT_IN_NAMESPACE', `unbound=${unbound.status} bound=${guarded.status}`);
   let aliasRefused = false;
   try { await run(RES, ['scripts/owner-principal.js', '--bind', '--owner-id', String(R), '--registrar-owner-slug', 'rival'], resEnv()); } catch { aliasRefused = true; }
   check('I. an existing binding cannot be changed', aliasRefused);
 
-  // Capsulizer: refuses to write a node issued to a different principal than
-  // the local owner's binding; writes normally when they agree.
+  // Capsulizer (ANR-004): issues only for a bound local owner, asserting its
+  // principal; the registrar refuses a key of another owner.
+  const U = O + 1;
+  await resPool.query("INSERT INTO owners (owner_id, owner_slug) VALUES (?, 'unbound-local')", [U]);
   Object.assign(process.env, { DB_HOST: DB.host, DB_PORT: '3306', DB_USER: DB.user, DB_PASSWORD: DB.password, DB_NAME: RES_DB, REGISTRAR_API_KEY: rivalKey });
   const capDb = require(`${CAP}/src/db`);
-  // With the local slug the registrar already refuses (OWNER_SCOPE_MISMATCH);
-  // without a slug only numeric ids line up, and the principal guard decides.
   let scopeRefused = null;
   try { await capDb.upsertNode('impostor', 'https://impostor.e2e.example/', R); } catch (e) { scopeRefused = e.code; }
-  let refused = null;
-  try { await capDb.upsertNode(null, 'https://impostor.e2e.example/', R); } catch (e) { refused = e.code; }
-  const [[impRows]] = await resPool.query("SELECT COUNT(*) n FROM nodes WHERE node_uri = 'https://impostor.e2e.example'");
+  let unboundRefused = null;
+  try { await capDb.upsertNode('unbound-local', 'https://unbound.e2e.example/', U); } catch (e) { unboundRefused = e.code; }
+  const [[impRows]] = await resPool.query("SELECT COUNT(*) n FROM nodes WHERE node_uri IN ('https://impostor.e2e.example', 'https://unbound.e2e.example')");
   process.env.REGISTRAR_API_KEY = key;
   const goodId = await capDb.upsertNode('ant-worker', 'https://worker.e2e.example/', O);
-  const [[goodRow]] = await resPool.query('SELECT owner_id FROM nodes WHERE id = ?', [goodId]);
+  const [[goodRow]] = await resPool.query('SELECT owner_id, registrar_owner_principal_id AS p FROM nodes WHERE id = ?', [goodId]);
   await capDb.pool.end();
-  check('I. capsulizer refuses to write a node issued to a different principal; writes when they agree',
-    scopeRefused === 'OWNER_SCOPE_MISMATCH' && refused === 'OWNER_PRINCIPAL_MISMATCH' && Number(impRows.n) === 0 && Number(goodRow.owner_id) === O, `slug=${scopeRefused} no-slug=${refused}`);
+  check('I. capsulizer: another owner\'s principal refused by the registrar, unbound owner refused locally, bound owner writes with its principal',
+    scopeRefused === 'OWNER_SCOPE_MISMATCH' && unboundRefused === 'OWNER_PRINCIPAL_UNBOUND' && Number(impRows.n) === 0 && Number(goodRow.owner_id) === O && goodRow.p === REG_PRINCIPAL,
+    `scope=${scopeRefused} unbound=${unboundRefused}`);
 
   fs.writeFileSync(path.join(OUT, 'e2e-results.json'), JSON.stringify(results, null, 2));
 }

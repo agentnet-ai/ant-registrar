@@ -116,6 +116,37 @@ const resolveOwner = async (ownerSlug, execute = db.execute) => {
   };
 };
 
+const OWNER_PRINCIPAL_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+// Canonical lookup (ANR-004): the owner holding this Registrar-issued
+// principal. Exact match only; no alias or numeric translation.
+const resolveOwnerByPrincipal = async (principalId, execute = db.execute) => {
+  const id = isMissing(principalId) ? '' : String(principalId).trim().toLowerCase();
+  if (!OWNER_PRINCIPAL_RE.test(id)) {
+    const err = new Error('owner principal id must be a version-4 UUID');
+    err.code = 'OWNER_PRINCIPAL_INVALID';
+    throw err;
+  }
+  const [rows] = await execute(
+    `SELECT owner_id, owner_principal_id, owner_slug, display_name, status FROM owners WHERE owner_principal_id = ?`,
+    [id],
+  );
+  if (rows.length === 0) {
+    const err = new Error('Owner not found');
+    err.code = 'OWNER_NOT_FOUND';
+    throw err;
+  }
+  const row = rows[0];
+  return {
+    ownerId: row.owner_id,
+    ownerPrincipalId: row.owner_principal_id,
+    ownerSlug: row.owner_slug,
+    displayName: row.display_name || null,
+    status: row.status,
+    resolvedVia: 'principal',
+  };
+};
+
 const resolveOwnerId = async (ownerSlug, execute = db.execute) => {
   const { ownerId } = await resolveOwner(ownerSlug, execute);
   return ownerId;
@@ -167,6 +198,8 @@ module.exports = {
   resolveOwner,
   resolveOwnerById,
   normalizeOwnerRef,
+  resolveOwnerByPrincipal,
+  OWNER_PRINCIPAL_RE,
   normalizeOwnerSlug,
   normalizeOwnerId,
   DEFAULT_OWNER_SLUG,

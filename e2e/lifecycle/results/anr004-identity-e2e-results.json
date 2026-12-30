@@ -1,0 +1,112 @@
+{
+  "checks": [
+    {
+      "name": "1. resolver owners bound to registrar principals (by principal and by slug), numeric ids crossed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "1. registrar resolves an owner by principal (case-insensitive); a numeric id is not a principal",
+      "ok": true,
+      "detail": "200/400"
+    },
+    {
+      "name": "2. registrar issues for the key owner's own principal; refuses another principal or a numeric id (nothing issued)",
+      "ok": true,
+      "detail": "201/403/403"
+    },
+    {
+      "name": "3. a Registrar-issued node is verified and registered (201), carrying the canonical principal",
+      "ok": true,
+      "detail": "201"
+    },
+    {
+      "name": "3. re-registration is idempotent (200, one row)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "3. forged, foreign, revoked, inactive, unbound-owner, malformed and unauthenticated registrations refused; nothing written",
+      "ok": true,
+      "detail": "9 refusals"
+    },
+    {
+      "name": "3. publication-script path: issue with the owner's registrar key and register; another owner's key is refused by the registrar",
+      "ok": true,
+      "detail": "wrong key=OWNER_SCOPE_MISMATCH"
+    },
+    {
+      "name": "4. every registrar node reaches the resolver mirror with its owner principal (including nodes never registered locally)",
+      "ok": true,
+      "detail": "47 mirror rows, 0 wrong, delivered_seq=49"
+    },
+    {
+      "name": "4. signed feed pull: every event carries its owner principal",
+      "ok": true,
+      "detail": "49 events"
+    },
+    {
+      "name": "4. mirrored principal is write-once: SQL update refused by trigger; a signed event naming another principal changes nothing",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "5. consistent identity + Active + current feed → payment authorized",
+      "ok": true,
+      "detail": "{\"authorized\":true,\"reason\":null}"
+    },
+    {
+      "name": "5. identity mismatch → IDENTITY_MISMATCH; unbound owner → IDENTITY_OWNER_UNBOUND (payment fails closed)",
+      "ok": true,
+      "detail": "IDENTITY_MISMATCH/IDENTITY_OWNER_UNBOUND"
+    },
+    {
+      "name": "5. verified resolution denies both NODE_NOT_IN_NAMESPACE",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "5. nonpayment discovery for the consistent node is unaffected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "6. numeric-id collision: an owner whose local id equals the registrar's acme id cannot register, resolve or pay for acme's nodes",
+      "ok": true,
+      "detail": "register=403 resolve=404 pay=IDENTITY_MISMATCH"
+    },
+    {
+      "name": "7. revoked registered node: verified resolution NODE_REVOKED, payment LIFECYCLE_REVOKED, re-registration idempotent but stays revoked",
+      "ok": true,
+      "detail": "NODE_REVOKED/LIFECYCLE_REVOKED/rereg=409"
+    },
+    {
+      "name": "8. capsulizer upsertNode and ensureNode issue by principal and record it; config mismatch and unbound owner refused",
+      "ok": true,
+      "detail": "cfg=OWNER_PRINCIPAL_CONFIG_MISMATCH unbound=OWNER_PRINCIPAL_UNBOUND"
+    },
+    {
+      "name": "9. every node row in the resolver was issued by the registrar (no local issuance)",
+      "ok": true,
+      "detail": "47 rows, 0 not registrar-issued"
+    },
+    {
+      "name": "10. registrar down: registration refused 503 REGISTRAR_UNAVAILABLE, nothing written",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "10. registrar down: verified resolution and the payment identity decision still answer from cached state",
+      "ok": true,
+      "detail": "resolve 1.7 ms; payment authorized"
+    }
+  ],
+  "measurements": {
+    "registration_ms": {
+      "n": 41,
+      "p50": 2.97,
+      "p95": 3.62,
+      "max": 14.02
+    }
+  }
+}

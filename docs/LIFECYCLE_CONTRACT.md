@@ -35,6 +35,11 @@ authority reference, recorded in the append-only audit log (ANR-002).
   (`ISSUED`, `STATE_CHANGE`, `REVOKED`, or `SNAPSHOT` for nodes that existed
   before migration 006) accompany each event. Wire events carry no actor and no
   free-text reason.
+* **`ownerPrincipalId`** (ANR-004): every event carries the canonical owner
+  principal of the node's owner (`docs/OWNER_IDENTITY_DECISION.md`), joined
+  from `owners` at read time, so events written before ANR-004 carry it too.
+  The numeric `ownerId` is still present; it is the Registrar's local key and
+  consumers must not use it as identity.
 
 ## 3. Consumer rule (how a resolver applies a fact)
 
@@ -58,6 +63,14 @@ version 0, so it only fills an empty slot or records a revocation.
 When several local sources disagree (mirror, older identity cache), the
 effective state is: `Revoked` if any source says so; otherwise the source with
 the highest version.
+
+**Owner principal (ANR-004, resolver migration 015).** The mirror records the
+fact's `ownerPrincipalId` in `registrar_node_lifecycle.owner_principal_id`.
+It is write-once: a fact whose state is a no-op still fills an empty principal,
+and a fact naming a *different* principal is counted as an identity conflict
+(`FEED_IDENTITY_CONFLICT`) and never overwrites it. A database trigger
+enforces the same rule. A Registrar never moves a node between owners, so a
+conflict means misconfiguration or tampering.
 
 ## 4. Propagation protocol
 
@@ -131,10 +144,19 @@ effective state, version, basis (`feed`, `identity`, `identity_cache`,
   head within `LIFECYCLE_MAX_STALENESS_MS` (default 60 s).
 * **Payment is authorized only** for an `Active` node whose state is current
   (from the feed while the feed is current, or from an Identity-API snapshot
-  younger than the staleness bound). Otherwise it is denied with
-  `LIFECYCLE_REVOKED`, `LIFECYCLE_NOT_ACTIVE`, `LIFECYCLE_INVALID`,
-  `LIFECYCLE_UNKNOWN` (no Registrar record, e.g. a resolver-issued node, or
-  sync disabled) or `LIFECYCLE_STALE`.
+  younger than the staleness bound) **and whose owner identity is
+  consistent** (ANR-004). Lifecycle denials come first: `LIFECYCLE_REVOKED`,
+  `LIFECYCLE_NOT_ACTIVE`, `LIFECYCLE_INVALID`, `LIFECYCLE_UNKNOWN` (no
+  Registrar record, or sync disabled), `LIFECYCLE_STALE`. Then the identity
+  denials:
+  * `IDENTITY_OWNER_UNBOUND`: the local owner has no Registrar principal binding.
+  * `IDENTITY_UNKNOWN`: no Registrar principal is known for the node.
+  * `IDENTITY_MISMATCH`: the bound principal differs from the Registrar's.
+
+  The Registrar principal comes from the mirror (feed), or from the identity
+  cache where no feed row exists. The response's `identity` object reports
+  `status`, `basis` and `owner_principal_id`. Every input is local state:
+  **the payment decision never calls the Registrar.**
 * **Discovery** (non-payment resolution) keeps its prior behavior when status
   is unknown or stale: the last known Registrar state governs, and only
   `Revoked` / out-of-vocabulary values are excluded.
@@ -192,8 +214,10 @@ Byte-identical across the repositories that use them; change together:
 ## Validation and owner identity
 
 Cross-service validation scripts and the measured results are in
-`e2e/lifecycle/`. The `ownerId` carried by feed events is the Registrar's
-owner ID, which is canonical (`docs/OWNER_IDENTITY_DECISION.md`).
+`e2e/lifecycle/` (lifecycle) and `e2e/identity/` (ANR-004 owner identity and
+registration). Feed events carry the canonical `ownerPrincipalId`; their
+numeric `ownerId` is the Registrar's local key
+(`docs/OWNER_IDENTITY_DECISION.md`).
 
 ## Local development subscription
 
@@ -210,7 +234,9 @@ Configured 2026-12-29 for `ant-resolver-public` (subscription
    http://127.0.0.1:5175/v1/registrar/lifecycle-events --secret-ref
    LIFECYCLE_SECRET_RESOLVER_PUBLIC_DEV`
 3. Bind resolver owners to Registrar principals:
-   `node scripts/owner-principal.js --bind --owner-id <id>` (ant-resolver-public).
+   `node scripts/owner-principal.js --bind --owner-id <local id> --registrar-owner-slug <slug>`
+   (ant-resolver-public). Mandatory since ANR-004 for verified resolution,
+   registration and payment; the resolver database needs migrations 014 and 015.
 
 Verification: `e2e/lifecycle/dev-subscription-verify.js`. Results:
 `e2e/lifecycle/results/dev-subscription-results.json` (16/16; push, restart

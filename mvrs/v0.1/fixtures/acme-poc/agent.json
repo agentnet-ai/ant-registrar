@@ -1,0 +1,41 @@
+{
+  "mvrsVersion": "0.1",
+  "recordType": "agent",
+  "environment": "synthetic",
+  "agentId": "31d50596-0bf2-4859-930f-cef2078521e5",
+  "principalId": "4d11fcd4-f628-4534-96a0-beebf6aa578a",
+  "displayName": "Acme Purchasing Agent 01",
+  "operator": {
+    "operator": {
+      "partyId": "synthetic-acme-it-operations",
+      "partyType": "agent-operator",
+      "name": "Acme Purchasing LLC IT Operations (synthetic)"
+    },
+    "relationship": "principal_operated"
+  },
+  "declaredPurpose": {
+    "purposeCodes": [
+      "procurement"
+    ],
+    "description": "Purchases office and operating supplies from approved vendors on behalf of Acme Purchasing LLC."
+  },
+  "executionKeys": [
+    {
+      "keyId": "acme-agent-01-key-1",
+      "algorithm": "Ed25519",
+      "publicKeyJwk": {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "nR9vH0XCH2Xb34G5Q5GqUcgTn8Y8nnsg48dmBUqV-H8"
+      },
+      "use": "execution-authorization",
+      "status": "active",
+      "notBefore": "2026-12-15T00:00:00Z",
+      "notAfter": "2027-12-15T00:00:00Z"
+    }
+  ],
+  "nodeId": "3fd9a389-a710-432a-81e1-11b9b8f70dce",
+  "registeredBy": "dc6752c6-6c67-4978-9c45-ecec5ccda46a",
+  "status": "active",
+  "registeredAt": "2026-12-15T16:10:00Z"
+}

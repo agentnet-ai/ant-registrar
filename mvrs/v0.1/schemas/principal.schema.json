@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agentnet:mvrs:0.1:principal",
+  "title": "MVRS v0.1 Principal registration",
+  "description": "The legal person on whose behalf agents act. principalId IS the Registrar owner principal (ant-registrar owners.owner_principal_id): one canonical identity across registration, node ownership and lifecycle.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["mvrsVersion", "recordType", "environment", "principalId", "principalType", "legalName", "jurisdiction", "identityVerification", "authorizedRepresentatives", "fiRelationships", "status", "registeredAt"],
+  "properties": {
+    "mvrsVersion": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/mvrsVersion", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "recordType": { "const": "principal", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "environment": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/environment", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "principalId": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "principalType": { "enum": ["organization", "individual"], "x-mvrs": { "presence": "required", "issuer": "principal" } },
+    "legalName": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/text", "x-mvrs": { "presence": "required", "issuer": "principal" } },
+    "jurisdiction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["country"],
+      "properties": {
+        "country": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/countryCode" },
+        "region": { "type": "string", "pattern": "^[A-Z0-9]{1,3}$", "description": "ISO 3166-2 subdivision suffix, e.g. DE." }
+      },
+      "x-mvrs": { "presence": "required", "issuer": "principal" }
+    },
+    "registrationNumber": {
+      "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/externalRef",
+      "description": "Business registry identifier.",
+      "x-mvrs": { "presence": "conditional", "condition": "principalType is organization", "issuer": "government-registry" }
+    },
+    "identityVerification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["verifier", "verificationRef", "method", "assuranceLevel", "verifiedAt"],
+      "properties": {
+        "verifier": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/partyRef" },
+        "verificationRef": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/externalRef" },
+        "method": { "enum": ["kyb", "kyc", "fi_attested"] },
+        "assuranceLevel": { "enum": ["low", "substantial", "high"] },
+        "verifiedAt": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp" },
+        "expiresAt": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp" }
+      },
+      "description": "Reference to the verification performed by the FI or its verifier. AgentNet records the reference; it does not perform KYB/KYC.",
+      "x-mvrs": { "presence": "required", "issuer": "identity-verifier" }
+    },
+    "authorizedRepresentatives": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["representativeId", "name", "role", "authorityEvidence", "identityVerificationRef", "status"],
+        "properties": {
+          "representativeId": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid" },
+          "name": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/text" },
+          "role": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/text" },
+          "authorityEvidence": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/evidenceRef", "description": "Why this person may act for the principal (resolution, power of attorney)." },
+          "identityVerificationRef": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/externalRef" },
+          "status": { "enum": ["active", "revoked"] }
+        }
+      },
+      "x-mvrs": { "presence": "required", "issuer": "principal" }
+    },
+    "fiRelationships": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["fi", "relationshipRef"],
+        "properties": {
+          "fi": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/partyRef" },
+          "relationshipRef": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/externalRef", "description": "FI-issued customer reference. Never an account number." }
+        }
+      },
+      "x-mvrs": { "presence": "required", "issuer": "financial-institution" }
+    },
+    "consentRecordIds": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid" },
+      "description": "consent-disclosure records accepted for this principal.",
+      "x-mvrs": { "presence": "conditional", "condition": "principalType is individual", "issuer": "agentnet" }
+    },
+    "status": { "enum": ["pending", "active", "suspended", "revoked"], "x-mvrs": { "presence": "required", "issuer": "registrar" } },
+    "registeredAt": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp", "x-mvrs": { "presence": "required", "issuer": "registrar" } }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "principalType": { "const": "organization" } }, "required": ["principalType"] },
+      "then": { "required": ["registrationNumber"] }
+    },
+    {
+      "if": { "properties": { "principalType": { "const": "individual" } }, "required": ["principalType"] },
+      "then": { "required": ["consentRecordIds"] }
+    }
+  ]
+}

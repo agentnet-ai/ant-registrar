@@ -1,0 +1,70 @@
+{
+  "mvrsVersion": "0.1",
+  "recordType": "scope-capsule",
+  "environment": "synthetic",
+  "scopeCapsuleId": "afbe2d81-d092-49dc-b575-b757b7adc995",
+  "version": 1,
+  "principalId": "4d11fcd4-f628-4534-96a0-beebf6aa578a",
+  "agentId": "31d50596-0bf2-4859-930f-cef2078521e5",
+  "nodeId": "3fd9a389-a710-432a-81e1-11b9b8f70dce",
+  "fiPermission": {
+    "permissionId": "e27f1e18-8f5a-42d0-ae3a-4439ced49114",
+    "permissionRef": {
+      "issuer": "synthetic-fi-first-example-bank",
+      "ref": "synthetic-permission-acme-agent01-0001",
+      "issuedAt": "2026-12-20T00:00:00Z"
+    }
+  },
+  "limits": {
+    "perTransaction": {
+      "currency": "USD",
+      "amountMinor": 50000
+    },
+    "dailyAggregate": {
+      "currency": "USD",
+      "amountMinor": 200000
+    },
+    "dailyWindowTimeZone": "America/New_York"
+  },
+  "purposeCodes": [
+    "procurement"
+  ],
+  "allowedCounterparties": [
+    {
+      "counterpartyId": "synthetic-vendor-a",
+      "name": "Synthetic Vendor A"
+    },
+    {
+      "counterpartyId": "synthetic-vendor-b",
+      "name": "Synthetic Vendor B"
+    }
+  ],
+  "validFrom": "2027-01-01T00:00:00Z",
+  "validUntil": "2027-03-31T23:59:59Z",
+  "approval": {
+    "approvedBy": "dc6752c6-6c67-4978-9c45-ecec5ccda46a",
+    "approvalMethod": "signed_attestation",
+    "approvedAt": "2026-12-21T17:00:00Z",
+    "approvalEvidence": {
+      "evidenceId": "e1e6906b-28f4-40cd-8848-64c571669df0",
+      "kind": "signed_attestation",
+      "digest": {
+        "alg": "sha-256",
+        "value": "c970c40071961e43f9f7d4e19964b77955c70b4c0c3adce819d27630a1c60b1f"
+      },
+      "capturedAt": "2026-12-21T17:00:00Z",
+      "storedBy": "agentnet"
+    },
+    "fiAcknowledgementRef": {
+      "issuer": "synthetic-fi-first-example-bank",
+      "ref": "synthetic-scope-ack-0001",
+      "issuedAt": "2026-12-22T09:00:00Z"
+    },
+    "consentRecordId": "502e585e-0fa8-4108-95bd-6bd86e7d24ee"
+  },
+  "contentDigest": {
+    "alg": "sha-256",
+    "value": "f4cd22b98e93f072f38f9e2ac574b6e2ebb0e160bf4d5c1f5327a6959dc832c7"
+  },
+  "status": "active"
+}

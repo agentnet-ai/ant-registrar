@@ -54,6 +54,9 @@ function createFakeDb() {
     if (/^SELECT owner_id FROM owner_aliases WHERE alias_slug = \? AND status = 'active'$/.test(sql)) {
       return [state.owner_aliases.filter((a) => a.alias_slug === params[0] && a.status === 'active').map(clone)];
     }
+    if (sql === 'SELECT owner_id, owner_principal_id, owner_slug, display_name, status FROM owners WHERE owner_principal_id = ?') {
+      return [state.owners.filter((o) => o.owner_principal_id === params[0]).map(clone)];
+    }
     if (/^SELECT owner_id,( owner_principal_id,)? owner_slug(, display_name, status)? FROM owners WHERE owner_id = \?( LIMIT 1)?$/.test(sql)) {
       const o = ownerById(params[0]);
       return [o ? [clone(o)] : []];
@@ -139,9 +142,10 @@ function createFakeDb() {
       state.lifecycle_events.push({ feed_seq, node_id, owner_id, event_type, prior_state, lifecycle_state, lifecycle_version, reason_code, changed_at: new Date().toISOString() });
       return [{ affectedRows: 1 }];
     }
-    if (sql.startsWith('SELECT feed_seq, node_id, owner_id, event_type, prior_state, lifecycle_state, lifecycle_version, reason_code, changed_at FROM lifecycle_events WHERE feed_seq > ? AND feed_seq <= ? ORDER BY feed_seq ASC LIMIT ?')) {
+    if (sql.startsWith('SELECT e.feed_seq, e.node_id, e.owner_id, o.owner_principal_id, e.event_type, e.prior_state, e.lifecycle_state, e.lifecycle_version, e.reason_code, e.changed_at FROM lifecycle_events e LEFT JOIN owners o ON o.owner_id = e.owner_id WHERE e.feed_seq > ? AND e.feed_seq <= ? ORDER BY e.feed_seq ASC LIMIT ?')) {
       const [after, head, limit] = params.map(Number);
-      return [state.lifecycle_events.filter((e) => e.feed_seq > after && e.feed_seq <= head).sort((a, b) => a.feed_seq - b.feed_seq).slice(0, limit).map(clone)];
+      return [state.lifecycle_events.filter((e) => e.feed_seq > after && e.feed_seq <= head).sort((a, b) => a.feed_seq - b.feed_seq).slice(0, limit)
+        .map((e) => ({ ...clone(e), owner_principal_id: (ownerById(e.owner_id) || {}).owner_principal_id || null }))];
     }
 
     // ── lifecycle_subscriptions ──

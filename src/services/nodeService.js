@@ -34,7 +34,19 @@ const withTransaction = async (fn) => {
 // Body owner fields are a compatibility ASSERTION, never authorization: if
 // present they must name the authenticated owner. An unknown owner is reported
 // as a scope mismatch so the response does not reveal which owners exist.
+//
+// Cross-system callers assert the canonical owner principal
+// (`owner_principal_id`, ANR-004). It is compared as an exact identifier and
+// never translated through a numeric id. `owner_id` here is this Registrar's
+// own numeric key; other components must not send theirs.
 const assertOwnerScope = async (auth, ownerRef = {}) => {
+  if (!isMissing(ownerRef.ownerPrincipalId)) {
+    const asserted = String(ownerRef.ownerPrincipalId).trim().toLowerCase();
+    const own = auth.ownerPrincipalId ? String(auth.ownerPrincipalId).toLowerCase() : null;
+    if (!own || asserted !== own) {
+      throw fail('OWNER_SCOPE_MISMATCH', 'request owner does not match the authenticated registrar key');
+    }
+  }
   if (isMissing(ownerRef.ownerId) && isMissing(ownerRef.ownerSlug)) return;
   let asserted;
   try {
