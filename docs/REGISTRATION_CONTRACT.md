@@ -75,6 +75,8 @@ Rules:
 
 ## Known limits
 
+The first two are mandatory ANR-006 controls: `ANR-006_ENTRY_CONTROLS.md`.
+
 - No API revokes a representative's approval key (operator SQL only).
 - Suspending a principal blocks new registrations and publications, but does
   not reach scopes already published. Revoke the agents' Nodes as well.
@@ -83,4 +85,6 @@ Rules:
 ## Demonstration
 
 `node e2e/registration/harness.js` runs the synthetic Acme POC end to end on
-scratch databases (30 checks, about 20 s). No payment is initiated.
+scratch databases (32 checks, about 25 s). No payment is initiated.
+`dev-closeout-verify.js` does the same against the local dev databases and
+leaves permanent rows under a new synthetic owner.

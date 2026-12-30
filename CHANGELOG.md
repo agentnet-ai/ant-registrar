@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### ANR-005 closeout
+
+- Two mandatory controls recorded for ANR-006, and ANR-REC-001 carried forward
+  (`docs/ANR-006_ENTRY_CONTROLS.md`).
+- `e2e/registration/dev-closeout-verify.js`: verification against the local dev
+  databases after migrations 008 and 016 (15 checks, synthetic owner only).
+
 ### ANR-005 — principal/agent registration and scope authority
 
 - Registration API under `/v1/registrations` (`docs/REGISTRATION_CONTRACT.md`):
