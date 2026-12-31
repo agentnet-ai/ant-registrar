@@ -26,9 +26,11 @@ const mvrs = require('../mvrs');
 const { verifyRecordSignature } = require('../mvrs/scopeAuthority');
 const { appendEvent } = require('./auditService');
 const { withTransaction, assertOwnerActive, issueNodeOn } = require('./nodeService');
+const principals = require('./principalService');
 const notifier = require('./lifecycleNotifier');
 
 const EVENT_AGENT_REGISTERED = 'AGENT_REGISTERED';
+const EVENT_PRINCIPAL_REGISTERED = 'PRINCIPAL_REGISTERED';
 const REQUEST_MAX_AGE_MS = 15 * 60 * 1000;
 const KEY_ID_RE = /^[A-Za-z0-9._-]{8,64}$/;
 const KEY_X_RE = /^[A-Za-z0-9_-]{43}$/;
@@ -89,8 +91,12 @@ const mapDuplicate = (err) => {
   return err;
 };
 
-/** Serialize registrations of one owner. */
-const lockOwner = (conn, ownerId) => conn.execute('SELECT owner_id FROM owners WHERE owner_id = ? FOR UPDATE', [ownerId]);
+/** Serialize registrations of one owner with each other, suspension and key revocation. */
+async function lockActiveOwner(conn, ownerId) {
+  const owner = await principals.lockOwner(conn, ownerId);
+  assertOwnerActive({ ownerStatus: owner.status });
+  return owner;
+}
 
 // ── principal ──────────────────────────────────────────────────────────────
 
@@ -128,7 +134,7 @@ async function registerPrincipal(auth, body = {}, { now = Date.now() } = {}) {
 
   try {
     await withTransaction(async (conn) => {
-      await lockOwner(conn, auth.ownerId);
+      const owner = await lockActiveOwner(conn, auth.ownerId);
       await conn.execute(
         `INSERT INTO principal_registrations
            (principal_id, owner_id, environment, request_digest, record_json, record_digest, evidence_json, registered_by_key)
@@ -137,8 +143,13 @@ async function registerPrincipal(auth, body = {}, { now = Date.now() } = {}) {
           JSON.stringify({ request, signatures: body.signatures }), auth.keyId],
       );
       await insertKeys(conn, record.principalId, 'representative', keys.map((k) => ({ ...k, holderId: k.representativeId })));
+      await principals.ensurePublished(conn, owner, auth);
+      await appendEvent(conn, {
+        nodeId: record.principalId, eventType: EVENT_PRINCIPAL_REGISTERED, ownerId: auth.ownerId, actor: auth, payload: { approvalKeyIds: keys.map((k) => k.keyId) },
+      });
     });
   } catch (err) { throw mapDuplicate(err); }
+  notifier.kick();
   return { alreadyRegistered: false, record };
 }
 
@@ -174,22 +185,22 @@ async function registerAgent(auth, body = {}, { now = Date.now() } = {}) {
   // Validate everything the caller controls before a Node is issued.
   assertRecord({ ...base, nodeId: crypto.randomUUID() });
 
-  const [approvers] = await db.execute(
-    `SELECT key_id, holder_id, public_key_x FROM registration_keys
-      WHERE principal_id = ? AND holder_type = 'representative' AND status = 'active'`,
-    [auth.ownerPrincipalId],
-  );
-  const approver = approvers.find((k) => body.approval && k.key_id === body.approval.keyId && k.holder_id === request.registeredBy);
-  if (!approver || !verifyRecordSignature(request, body.approval, { x: approver.public_key_x })) {
-    throw fail('REPRESENTATIVE_APPROVAL_INVALID', 'the registration is not signed by an active approval key of the representative in registeredBy');
-  }
-  assertSignedByAll(request, body.keyProofs, base.executionKeys, 'execution');
-
   let record;
   let node;
   try {
     ({ record, node } = await withTransaction(async (conn) => {
-      await lockOwner(conn, auth.ownerId);
+      await lockActiveOwner(conn, auth.ownerId);
+      // Read under the owner lock, so a key revoked a moment ago approves nothing.
+      const [approvers] = await conn.execute(
+        `SELECT key_id, holder_id, public_key_x FROM registration_keys
+          WHERE principal_id = ? AND holder_type = 'representative' AND status = 'active'`,
+        [auth.ownerPrincipalId],
+      );
+      const approver = approvers.find((k) => body.approval && k.key_id === body.approval.keyId && k.holder_id === request.registeredBy);
+      if (!approver || !verifyRecordSignature(request, body.approval, { x: approver.public_key_x })) {
+        throw fail('REPRESENTATIVE_APPROVAL_INVALID', 'the registration is not signed by an active approval key of the representative in registeredBy');
+      }
+      assertSignedByAll(request, body.keyProofs, base.executionKeys, 'execution');
       const issued = await issueNodeOn(conn, auth);
       const rec = { ...base, nodeId: issued.nodeId };
       await conn.execute(
@@ -265,10 +276,23 @@ async function agentBinding(agentId) {
     environment: row.environment,
     purposeCodes: agent.declaredPurpose.purposeCodes,
     fiPartyIds: principal.record.fiRelationships.map((r) => r.fi.partyId),
+    // The resolver verifies Execution Capsules against these without asking again.
+    executionKeys: agent.executionKeys.map((k) => ({ keyId: k.keyId, x: k.publicKeyJwk.x, notBefore: k.notBefore, notAfter: k.notAfter || null })),
     approvalKeys: keys.filter((k) => activeReps.has(k.holder_id)).map((k) => ({ keyId: k.key_id, representativeId: k.holder_id, x: k.public_key_x })),
     principalRecordDigest: principal.recordDigest,
     agentRecordDigest: row.record_digest,
   };
 }
 
-module.exports = { registerPrincipal, registerAgent, getAgent, getPrincipal, agentBinding, allowedEnvironments, REQUEST_MAX_AGE_MS };
+/** Revoke an approval key. body: { revocation, signature } (see principalService). */
+async function revokeApprovalKey(auth, keyId, body = {}, { now = Date.now() } = {}) {
+  const request = body.revocation;
+  assertRequest(auth, request, 'approval-key-revocation', ['keyId', 'reasonCode'], now);
+  if (request.keyId !== keyId) throw fail('REGISTRATION_INVALID', 'revocation.keyId is not the key in the URL');
+  return principals.revokeApprovalKey({
+    ownerId: auth.ownerId, keyId, actor: auth, reasonCode: request.reasonCode, evidence: { revocation: request, signature: body.signature },
+    authorize: principals.signedByActiveKey(request, body.signature),
+  });
+}
+
+module.exports = { revokeApprovalKey, registerPrincipal, registerAgent, getAgent, getPrincipal, agentBinding, allowedEnvironments, REQUEST_MAX_AGE_MS };

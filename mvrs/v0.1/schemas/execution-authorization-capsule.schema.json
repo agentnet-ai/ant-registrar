@@ -23,6 +23,17 @@
       "description": "Binds to one exact Scope Capsule version.",
       "x-mvrs": { "presence": "required", "issuer": "agent" }
     },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["delegation", "fiPermissionDigest"],
+      "properties": {
+        "delegation": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/delegationRef" },
+        "fiPermissionDigest": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/digest" }
+      },
+      "description": "The signed sources behind the scope: equal to scope.authority. Required for verification (ANR-006).",
+      "x-mvrs": { "presence": "optional", "issuer": "agent" }
+    },
     "principalId": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
     "agentId": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
     "nodeId": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid", "x-mvrs": { "presence": "required", "issuer": "registrar" } },
@@ -36,6 +47,11 @@
         "amount": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/money" },
         "counterparty": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/counterparty" },
         "purposeCode": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/purposeCode" },
+        "paymentRail": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/paymentRail", "description": "Required for verification (ANR-006)." },
+        "action": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/agentAction", "description": "Required for verification (ANR-006)." },
+        "beneficiaryAccountRef": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/externalRef", "description": "Tokenized reference to the account paid. Never an account number." },
+        "merchantCategoryCode": { "type": "string", "pattern": "^[0-9]{4}$" },
+        "country": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/countryCode" },
         "description": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/text" },
         "initiatedAt": { "$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp" }
       },

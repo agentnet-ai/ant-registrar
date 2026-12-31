@@ -74,7 +74,7 @@ Profiles, embedded in an EAC:
 - `digest` is `{ alg: "sha-256", value: <hex of SHA-256(canonical JSON)> }`.
 - `scope.contentDigest` covers the scope capsule minus `contentDigest` and `status`. A change to the scope is a new version and a new digest.
 - `eac.transactionDigest` covers `eac.transaction`.
-- `eac.agentSignature` is an Ed25519 signature (base64url) over the canonical JSON of the **signed content**: `mvrsVersion, recordType, environment, eacId, scope, principalId, agentId, nodeId, executionKeyId, transaction, transactionDigest, issuedAt, expiresAt, replay`. The FI response, step-up result, network profile, risk signals and status are attached after signing and are not covered.
+- `eac.agentSignature` is an Ed25519 signature (base64url) over the canonical JSON of the **signed content**: `mvrsVersion, recordType, environment, eacId, scope, evidence, principalId, agentId, nodeId, executionKeyId, transaction, transactionDigest, issuedAt, expiresAt, replay`. The FI response, step-up result, network profile, risk signals and status are attached after signing and are not covered.
 
 ### Coherence checks
 
@@ -102,10 +102,19 @@ ant-resolver-public. After a change, run `npm run mvrs:contract`, copy both
 directories and `mvrs/v0.1/CONTRACT.sha256`, and run both test suites: each
 fails if its copy does not match the manifest.
 
-The coherence checks validate records. **They are not Execution processing.**
-There is no authorization decision, nonce store, daily-aggregate ledger or FI
-integration, all of which are out of scope for ANR-004. The daily-aggregate
-check covers a single transaction only.
+The coherence checks validate records. There is no authorization decision,
+daily-aggregate ledger or FI integration. The daily-aggregate check covers a
+single transaction only.
+
+### Execution authority (ANR-006)
+
+`src/mvrs/executionAuthority.js` issues Execution Capsules (agent side) and
+checks them. Verification, single use and the API are in ant-resolver-public
+`docs/EXECUTION_AUTHORIZATION.md`. Added to the record, optional in the schema
+so that earlier records stay valid, but **required for verification**:
+`transaction.paymentRail`, `transaction.action` and `evidence` (the scope's
+`authority`). Optional and covered by the digest when present:
+`beneficiaryAccountRef`, `merchantCategoryCode`, `country`.
 
 ## Acme Purchasing POC (synthetic)
 

@@ -57,6 +57,8 @@ async function main() {
   const regKeys = require(`${REG}/src/services/registrarKeyService`);
   const pubKeys = require(`${RES}/src/services/publisherKeyService`);
   const rq = (s, p) => reg.query(s, p); const pq = (s, p) => res.query(s, p);
+  // ANR-005 evidence, kept as it was. It suspends by SQL, which migration 009 refuses.
+  if ((await rq("SHOW COLUMNS FROM owners LIKE 'principal_version'"))[0].length) { console.error('Not for databases at migration 009 or later: use e2e/execution/harness.js'); process.exit(2); }
   let rk; let pk; let acme; const nodes = [];
   try {
     for (const [n, u] of [['registrar', REG_URL], ['resolver', RES_URL]]) {

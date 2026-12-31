@@ -13,12 +13,16 @@
 // without replaying it and fresh databases replay it exactly once.
 //
 // Usage:  npm run db:migrate          (reads DB_* from .env)
+// A database that already has tables is backed up first and the backup is
+// restored and compared; if that fails, nothing is migrated
+// (migrationPreflight.js, docs/DATABASE_MIGRATION_PREFLIGHT.md).
 // Never prints credentials.
 
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
+const { requireVerifiedBackup } = require('./migrationPreflight');
 
 const MIGRATION_SEQUENCE = [
   { file: 'migrations/000_baseline_nodes_and_audit_log.sql' },
@@ -34,6 +38,7 @@ const MIGRATION_SEQUENCE = [
   { file: 'migrations/006_lifecycle_feed.sql' },
   { file: 'migrations/007_owner_principal_id.sql' },
   { file: 'migrations/008_mvrs_registrations.sql' },
+  { file: 'migrations/009_authority_governance.sql' },
 ];
 
 async function columnExists(conn, table, column) {
@@ -83,6 +88,7 @@ async function main() {
   });
   console.log(`[migrate] ${DB_NAME}@${DB_HOST}`);
   try {
+    await requireVerifiedBackup(conn, { host: DB_HOST, port: DB_PORT, user: DB_USER, password: DB_PASSWORD, database: DB_NAME }, { log: (m) => console.log(`[preflight] ${m}`) });
     await runMigrations(conn, { log: console.log });
     console.log('[migrate] complete');
   } finally {

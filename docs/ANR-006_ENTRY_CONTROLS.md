@@ -1,39 +1,25 @@
 # ANR-006 entry controls
 
-Recorded at ANR-005 closure (2026-12-30). Both controls are **mandatory for
-ANR-006**. Neither is implemented. ANR-006 itself needs separate authorization.
+Recorded at ANR-005 closure (2026-12-30) as mandatory for ANR-006. **Both are
+implemented** (`REGISTRATION_CONTRACT.md`, "Governance"), locally and with
+synthetic data.
 
-## 1. Principal suspension must invalidate effective delegated authority
+1. **Principal suspension invalidates effective delegated authority.** Every
+   scope and open reservation of the principal is denied through the existing
+   feed, with no Registrar call during verification. Suspension to denial was
+   4 ms with a healthy push.
+2. **Representative approval credentials can be revoked**, authenticated and
+   audited. A revoked credential approves nothing new. Decision: scopes it
+   approved earlier stay valid unless suspended, revoked, expired or
+   invalidated by the FI.
 
-**Today:** suspending a principal (`owners.status`) blocks new registrations
-and new scope publications. A scope that is already published **still
-verifies**: owner status is not on the lifecycle feed, and resolution reads
-local state only.
-
-**Workaround:** revoke the Nodes of the principal's agents as well. The owner's
-key can still do this while the principal is suspended.
-
-**Done when:** after suspension, resolving or verifying any scope of that
-principal is denied within the same bound as a Node revocation, fail closed,
-with no synchronous Registrar call added to verification.
-
-## 2. Representative approval credentials must support revocation
-
-**Today:** there is no API, only operator SQL
-(`registration_keys.status = 'revoked'`, terminal by trigger). Once set, the
-key can approve no new agent (`REPRESENTATIVE_APPROVAL_INVALID`) and no new
-scope (`DELEGATION_UNAUTHORIZED`). Scopes it approved earlier still verify.
-
-**Done when:** an authenticated, audited revocation exists; the credential can
-approve nothing afterwards; and there is an explicit decision on scopes it
-approved before revocation, in particular after a key compromise.
-
-Evidence: `e2e/registration/harness.js`, step 12, and
-`e2e/registration/dev-closeout-verify.js`.
+Evidence: `e2e/execution/harness.js`, `test/registrations.test.js`, and
+ant-resolver-public `test/execution-authorization-mysql.test.js`.
 
 ## ANR-REC-001: authorization recovery latency
 
-Status: **open**. Required before production acceptance.
+Status: **open for production acceptance only.** The objective (p95 under 2 s) is
+met in local measurement (ANR-006, below).
 
 **Requirement:**
 
@@ -52,4 +38,26 @@ distribution yet.
 state is older than `LIFECYCLE_MAX_STALENESS_MS` (default 60 s). They resume
 after the next successful feed confirmation; the resolver pulls every
 `REGISTRAR_LIFECYCLE_PULL_INTERVAL_MS` (default 15 s). See
-`LIFECYCLE_CONTRACT.md`. No target value has been set.
+`LIFECYCLE_CONTRACT.md`.
+
+**ANR-006 measurement** (2026-12-30, `e2e/execution/recovery.js`, results in
+`e2e/execution/results/recovery-results.json`). One Registrar, 28 resolver sync
+instances, pull only, 15 s interval, principal status changing throughout. Time
+from connectivity restored to lifecycle evidence current, in milliseconds:
+
+| Case | n | p50 | p95 | p99 |
+|---|---|---|---|---|
+| All outages | 112 | 426 | 861 | 1189 |
+| Connections refused | 56 | 341 | 830 | 861 |
+| Packets lost | 56 | 444 | 1099 | 1440 |
+| Registrar restarted | 28 | 217 | 380 | 387 |
+| Resolver sync restarted | 28 | 21 | 23 | 23 |
+| ANR-005 code, refused / lost | 24 / 24 | 12994 / 12995 | 14373 / 14425 | 14409 / 14477 |
+
+In no case was evidence reported current while stale, or without the events
+missed during the outage. The ANR-005 rows are near its worst case: each outage
+began soon after a pull. The p99 of 56 samples is the slowest one.
+
+**Production requirement:** repeat the measurement in the production topology
+(real network, TLS, load balancer, managed MySQL), with at least 100 outages,
+and accept only if p95 is under 2 s and no stale evidence is accepted.

@@ -234,7 +234,7 @@ async function main() {
   const f = await fetch(`${REG_URL}/v1/lifecycle/events?after=0&limit=50`, { headers: { [SIG.SUBSCRIPTION_HEADER]: SUB, [SIG.SIGNATURE_HEADER]: SIG.sign(SECRET, SIG.PURPOSE_FEED, SIG.feedMessage(SUB, '0', '50')) } });
   const fb = await f.json();
   check('4. signed feed pull: every event carries its owner principal',
-    f.status === 200 && fb.events.length > 0 && fb.events.every((e) => e.ownerPrincipalId === P.acme || e.ownerPrincipalId === P.rival), `${fb.events.length} events`);
+    f.status === 200 && fb.events.length > 0 && fb.events.every((e) => feedRows.some((r) => r.node_id === e.nodeId && r.p === e.ownerPrincipalId)), `${fb.events.length} events`);
   let immutable = false;
   try { await resPool.query('UPDATE registrar_node_lifecycle SET owner_principal_id = ? WHERE node_id = ?', [P.rival, acmeNode]); } catch (e) { immutable = /immutable/i.test(e.message); }
   const forgedEvent = JSON.stringify({ subscription: SUB, headSeq: 1, events: [{ seq: 1, nodeId: acmeNode, state: 'Active', version: 1, ownerPrincipalId: P.rival }] });

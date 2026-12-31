@@ -187,7 +187,29 @@ function createFakeDb() {
       state[table].push(row);
       return [{ affectedRows: 1 }];
     };
-    if (sql === 'SELECT owner_id FROM owners WHERE owner_id = ? FOR UPDATE') return [[{ owner_id: params[0] }]];
+    // ── principal governance (migration 009) ──
+    if (sql === 'SELECT owner_id, owner_principal_id, status, principal_version FROM owners WHERE owner_id = ? FOR UPDATE') {
+      const o = ownerById(params[0]);
+      return [o ? [{ owner_id: o.owner_id, owner_principal_id: o.owner_principal_id, status: o.status, principal_version: o.principal_version || 0 }] : []];
+    }
+    if (sql === 'UPDATE owners SET status = ?, principal_version = ? WHERE owner_id = ?') {
+      const [status, version, id] = params;
+      const o = ownerById(id);
+      if (version !== (o.principal_version || 0) + 1) throw Object.assign(new Error('principal_version is monotonic'), { code: 'ER_SIGNAL_EXCEPTION' });
+      Object.assign(o, { status, principal_version: version });
+      return [{ affectedRows: 1 }];
+    }
+    if (sql === "SELECT id, key_id, holder_id, public_key_x, status FROM registration_keys WHERE principal_id = ? AND holder_type = 'representative' ORDER BY id"
+      || sql === "SELECT key_id, holder_id, status, created_at, revoked_at FROM registration_keys WHERE principal_id = ? AND holder_type = 'representative' ORDER BY id") {
+      return [state.registration_keys.map((r, i) => ({ created_at: new Date().toISOString(), revoked_at: null, ...r, id: i + 1 }))
+        .filter((r) => r.principal_id === params[0] && r.holder_type === 'representative').map(clone)];
+    }
+    if (sql === "UPDATE registration_keys SET status = 'revoked', revoked_at = NOW(3) WHERE id = ? AND status = 'active'") {
+      const k = state.registration_keys[params[0] - 1];
+      if (!k || k.status !== 'active') return [{ affectedRows: 0 }];
+      Object.assign(k, { status: 'revoked', revoked_at: new Date().toISOString() });
+      return [{ affectedRows: 1 }];
+    }
     if (sql.startsWith('INSERT INTO principal_registrations')) return insert('principal_registrations', [['principal_id'], ['owner_id'], ['request_digest']]);
     if (sql.startsWith('INSERT INTO agent_registrations')) return insert('agent_registrations', [['agent_id'], ['node_id'], ['request_digest']]);
     if (sql.startsWith('INSERT INTO registration_keys')) {

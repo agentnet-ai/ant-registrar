@@ -36,9 +36,10 @@ npm install
 
 Run commands:
 
-- `npm run db:migrate` — build or upgrade the schema (safe to re-run). On an existing database, a verified backup is mandatory first: `docs/DATABASE_MIGRATION_PREFLIGHT.md`
+- `npm run db:migrate` — build or upgrade the schema (safe to re-run). An existing database is backed up and the backup verified first; if that fails, nothing is migrated ([docs/DATABASE_MIGRATION_PREFLIGHT.md](docs/DATABASE_MIGRATION_PREFLIGHT.md)).
 - `npm run dev` / `npm start`
 - `npm test` — unit and HTTP tests (set `REGISTRAR_IT_DB=<name>_test` to add the live MySQL suite)
+- `npm run principal -- --suspend | --reinstate | --retire | --revoke-key <key id>` — operator governance of a principal ([docs/REGISTRATION_CONTRACT.md](docs/REGISTRATION_CONTRACT.md))
 - `npm run key:issue -- --owner-slug <slug> --label <text>` / `key:list` / `key:revoke -- <key_id>`
 - `npm run reset:dev` — dev only; blocked in production
 

@@ -39,6 +39,7 @@ Generated from the schemas by `npm run mvrs:fields`; `test/mvrs.test.js` fails i
 |---|---|---|---|
 | `eacId` | required | agent |  |
 | `scope` | required | agent |  |
+| `evidence` | optional | agent |  |
 | `principalId` | required | registrar |  |
 | `agentId` | required | registrar |  |
 | `nodeId` | required | registrar |  |

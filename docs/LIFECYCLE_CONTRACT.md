@@ -217,6 +217,36 @@ Byte-identical across the repositories that use them; change together:
 | `src/services/identitySyncService.js`, `resolvabilityService.js` | — | ✓ | ✓ |
 | `migrations/012_*.sql`, `migrations/013_*.sql`, `test/helpers/lifecycleFakeDb.js` | — | ✓ | ✓ |
 
+Since ANR-006 `lifecycleMirror.js`, `lifecyclePolicy.js` and `lifecycleSync.js`
+in ant-resolver-public are **ahead of the sandbox copy** (principal status, fast
+recovery). The sandbox was outside that phase. Its copy keeps working and stores
+principal events as rows it does not use, so it does **not** enforce principal
+suspension. Synchronize them before the sandbox handles payment authority.
+
+## 9. Principals on the feed (ANR-006)
+
+A principal is a subject like a node. Its events have `eventType`
+`PRINCIPAL_STATE`, its owner principal id in `nodeId`, and versions of its own;
+sections 2 to 4 apply unchanged.
+
+| `owners.status` | `state` |
+|---|---|
+| active | Active |
+| suspended | Inactive |
+| retired | Retired |
+
+A principal is put on the feed by migration 009 or when it registers. Payment is
+denied with `PRINCIPAL_NOT_ACTIVE` for every node of a principal that is not
+Active. Scopes and Execution Capsules also require a reported status: silence is
+`PRINCIPAL_STATE_UNKNOWN`. Publishing a scope catches up with the feed first, so
+a principal registered just before is known.
+
+**Recovery (ANR-REC-001).** While the Registrar is unreachable the resolver
+repeats its pull after 250 ms, doubling to 1 s, instead of waiting for the
+interval, and asks again every second while a request hangs. HTTP 3xx and 4xx
+answers are refusals and wait for the interval. Payment stays denied until a
+pull has caught up.
+
 ## Validation and owner identity
 
 Cross-service validation scripts and the measured results are in

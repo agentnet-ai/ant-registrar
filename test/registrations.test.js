@@ -12,6 +12,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('crypto');
 const db = require('../src/db');
+const principals = require('../src/services/principalService');
 const app = require('../src/app');
 const sig = require('../src/services/lifecycleSignature');
 const { allowedEnvironments } = require('../src/services/registrationService');
@@ -77,6 +78,11 @@ function scenarios(name, start, skip) {
     const acme = createAcme({ principalId: b.principals[0] });
     const principal = (body, key = KEY) => call('POST', '/v1/registrations/principal', body, key);
     const agents = (body, key = KEY) => call('POST', '/v1/registrations/agents', body, key);
+    const FEED = `SELECT e.feed_seq, e.node_id, e.owner_id, o.owner_principal_id,
+      e.event_type, e.prior_state, e.lifecycle_state, e.lifecycle_version, e.reason_code, e.changed_at
+      FROM lifecycle_events e LEFT JOIN owners o ON o.owner_id = e.owner_id
+      WHERE e.feed_seq > ? AND e.feed_seq <= ? ORDER BY e.feed_seq ASC LIMIT ?`;
+    let feedStart = 0;
     const refused = async (promise, status, code) => { const r = await promise; assert.deepEqual([r.status, r.body.code], [status, code], r.text); };
 
     try {
@@ -110,6 +116,9 @@ function scenarios(name, start, skip) {
         await refused(principal(acme.principalRequest()), 409, 'PRINCIPAL_ALREADY_REGISTERED');
         assert.equal((await call('GET', '/v1/registrations/principal', null, KEY)).body.record.legalName, 'Acme Purchasing LLC');
         await refused(call('GET', '/v1/registrations/principal', null, RIVAL), 409, 'PRINCIPAL_NOT_REGISTERED');
+        feedStart = await b.count('lifecycle_events');
+        const [mine] = await b.pool.query(FEED, [0, 99, 99]).then(([rows]) => [rows.filter((e) => e.node_id === b.principals[0])]);
+        assert.deepEqual(mine.map((e) => [e.event_type, e.lifecycle_state, Number(e.lifecycle_version)]), [['PRINCIPAL_STATE', 'Active', 1]], 'resolvers are told the principal is active');
       });
 
       await t.test('agent refusals issue no Node', async () => {
@@ -126,7 +135,7 @@ function scenarios(name, start, skip) {
         if (b.failAudit) { b.failAudit(); assert.equal((await agents(good)).status, 500); }
         assert.equal(await b.count('nodes'), 0);
         assert.equal(await b.count('agent_registrations'), 0);
-        assert.equal(await b.count('lifecycle_events'), 0);
+        assert.equal(await b.count('lifecycle_events'), feedStart);
       });
 
       let agent;
@@ -141,7 +150,7 @@ function scenarios(name, start, skip) {
         const again = await agents(request);
         assert.deepEqual([again.status, again.body.record.agentId, again.body.record.nodeId], [200, agent.agentId, agent.nodeId]);
         assert.equal(await b.count('nodes'), 1);
-        assert.equal(await b.count('lifecycle_events'), 1);
+        assert.equal(await b.count('lifecycle_events'), feedStart + 1);
         const node = await call('GET', `/v1/nodes/${agent.nodeId}`);
         assert.deepEqual([node.body.ownerPrincipalId, node.body.lifecycleState], [b.principals[0], 'Active']);
         const audit = await call('GET', `/nodes/${agent.nodeId}/audit`, null, KEY);
@@ -159,6 +168,8 @@ function scenarios(name, start, skip) {
         assert.equal(r.status, 200, r.text);
         assert.equal(sig.verify(SECRET, 'agent-binding-response', `${SUB}:${r.text}`, r.headers.get(sig.SIGNATURE_HEADER)).ok, true);
         assert.deepEqual([r.body.principalId, r.body.nodeId, r.body.nodeState, r.body.approvalKeys.length], [b.principals[0], agent.nodeId, 'Active', 1]);
+        assert.deepEqual(r.body.executionKeys.map((k) => [k.keyId, k.x]), [[acme.keys.agent.keyId, acme.keys.agent.jwk.x]], 'public half only');
+        assert.doesNotMatch(r.text, /"d"/);
         assert.doesNotMatch(r.text, /Acme|Pat Synthetic|Director|kyb|customer-ref|legalName/i);
         await refused(call('GET', `/v1/registrations/agents/${agent.agentId}/binding`), 401, 'BINDING_AUTH_FAILED');
         await refused(call('GET', `/v1/registrations/agents/${agent.agentId}/binding`, null, KEY), 401, 'BINDING_AUTH_FAILED');
@@ -167,6 +178,64 @@ function scenarios(name, start, skip) {
         await refused(binding(agent.agentId, { signedId: crypto.randomUUID() }), 401, 'BINDING_AUTH_FAILED');
         await refused(binding(agent.agentId, { name: 'unknown' }), 401, 'BINDING_AUTH_FAILED');
         await refused(binding(crypto.randomUUID()), 404, 'AGENT_NOT_FOUND');
+      });
+
+      const suspend = (key, body = { reason_code: 'security_hold' }) => call('POST', '/v1/registrations/principal/suspension', body, key);
+      const history = async (key = KEY) => (await call('GET', '/v1/registrations/principal/governance', null, key)).body;
+
+      await t.test('suspension: only of oneself, published on the feed, no Node changed; reinstated by an operator only', async () => {
+        const reinstate = () => principals.setPrincipalStatus({ ownerId: owner, status: 'active', actor: { method: 'operator_cli', keyId: 'op-1' }, reasonCode: 'review_complete' });
+        const [[{ owner_id: owner }]] = await b.pool.query('SELECT owner_id, owner_principal_id, owner_slug, display_name, status FROM owners WHERE owner_principal_id = ?', [b.principals[0]]);
+        await refused(suspend(null), 401, 'REGISTRAR_AUTH_REQUIRED');
+        await refused(suspend(KEY, {}), 400, 'REASON_CODE_REQUIRED');
+        // A caller naming someone else suspends only itself.
+        const rival = await suspend(RIVAL, { reason_code: 'security_hold', principalId: b.principals[0], owner_slug: 'acme' });
+        assert.equal(rival.body.principalId, b.principals[1]);
+        assert.equal((await history()).status, 'active');
+
+        const nodes = await b.count('nodes');
+        const r = await suspend(KEY);
+        assert.deepEqual([r.status, r.body.status, r.body.version], [200, 'suspended', 2], r.text);
+        await refused(suspend(KEY), 409, 'INVALID_TRANSITION');
+        assert.equal((await binding(agent.agentId)).body.ownerStatus, 'suspended');
+        assert.equal((await binding(agent.agentId)).body.nodeState, 'Active', 'no Node is revoked');
+        assert.notEqual((await agents(acme.agentRequest({}, { agentKey: newKey('while-suspended') }))).status, 201);
+        assert.equal(await b.count('nodes'), nodes);
+        const [events] = await b.pool.query(FEED, [0, 999, 999]);
+        assert.deepEqual(events.filter((e) => e.node_id === b.principals[0]).map((e) => [e.lifecycle_state, Number(e.lifecycle_version)]), [['Active', 1], ['Inactive', 2]]);
+
+        assert.equal((await reinstate()).version, 3);
+        const g = await history();
+        assert.deepEqual(g.events.filter((e) => e.eventType === 'PRINCIPAL_STATE').map((e) => e.newState), ['Active', 'Inactive', 'Active'], 'history is kept');
+        assert.equal((await history(RIVAL)).events.some((e) => e.eventType === 'APPROVAL_KEY_REVOKED' || e.newState === 'Retired'), false);
+        await assert.rejects(principals.setPrincipalStatus({ ownerId: owner, status: 'active', actor: {}, reasonCode: 'again_x' }), { code: 'INVALID_TRANSITION' });
+      });
+
+      await t.test('approval key: revocation needs the owner key and an approval signature, is terminal and recorded', async () => {
+        const id = acme.keys.rep.keyId;
+        const revoke = (body, { key = KEY, keyId = id } = {}) => call('POST', `/v1/registrations/principal/keys/${keyId}/revoke`, body, key);
+        await refused(revoke(acme.keyRevocation(id), { key: null }), 401, 'REGISTRAR_AUTH_REQUIRED');
+        await refused(revoke(acme.keyRevocation(id), { key: RIVAL }), 403, 'OWNER_SCOPE_MISMATCH');
+        await refused(revoke(acme.keyRevocation(id, { principalId: b.principals[1] }), { key: RIVAL }), 404, 'APPROVAL_KEY_NOT_FOUND');
+        for (const signer of [acme.keys.agent, newKey('stranger-key-2'), { ...newKey('x-key-00002'), keyId: id }]) await refused(revoke(acme.keyRevocation(id, { signer })), 403, 'REPRESENTATIVE_APPROVAL_INVALID');
+        const altered = acme.keyRevocation(id);
+        altered.revocation.reasonCode = 'altered_reason';
+        await refused(revoke(altered), 403, 'REPRESENTATIVE_APPROVAL_INVALID');
+        await refused(revoke(acme.keyRevocation(id, { requestedAt: '2026-01-01T00:00:00Z' })), 400, 'REGISTRATION_EXPIRED');
+        await refused(revoke(acme.keyRevocation('another-key-1')), 400, 'REGISTRATION_INVALID');
+        await refused(revoke(acme.keyRevocation(acme.keys.agent.keyId), { keyId: acme.keys.agent.keyId }), 404, 'APPROVAL_KEY_NOT_FOUND');
+        assert.equal((await history()).approvalKeys[0].status, 'active');
+
+        const r = await revoke(acme.keyRevocation(id));
+        assert.deepEqual([r.status, r.body.status, r.body.activeKeysRemaining], [200, 'revoked', 0], r.text);
+        assert.equal((await revoke(acme.keyRevocation(id))).body.alreadyRevoked, true);
+        const g = await history();
+        assert.ok(g.approvalKeys[0].status === 'revoked' && g.approvalKeys[0].revokedAt);
+        const recorded = g.events.filter((e) => e.eventType === 'APPROVAL_KEY_REVOKED');
+        assert.equal(recorded.length, 1);
+        assert.match(JSON.stringify(recorded[0]), /key_compromise/);
+        assert.deepEqual((await binding(agent.agentId)).body.approvalKeys, [], 'no longer offered to resolvers');
+        await refused(agents(acme.agentRequest({}, { agentKey: newKey('after-revocation') })), 403, 'REPRESENTATIVE_APPROVAL_INVALID');
       });
 
       if (b.admin) {

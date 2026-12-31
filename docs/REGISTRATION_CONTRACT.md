@@ -1,4 +1,4 @@
-# Registration contract (ANR-005)
+# Registration contract (ANR-005, ANR-006)
 
 The minimum needed to register a principal and its agent, and to give the agent
 a Scope. **Synthetic data only** unless `MVRS_ALLOWED_ENVIRONMENTS` says
@@ -53,9 +53,12 @@ profile already has the shape:
 |---|---|---|
 | `POST /v1/registrations/principal` | owner registrar key | register the key's own principal |
 | `GET /v1/registrations/principal` | owner registrar key | own record |
+| `GET /v1/registrations/principal/governance` | owner registrar key | own status, approval keys and history |
+| `POST /v1/registrations/principal/suspension` `{ reason_code }` | owner registrar key | suspend **itself** |
+| `POST /v1/registrations/principal/keys/:keyId/revoke` `{ revocation, signature }` | owner registrar key **and** an active approval key's signature | revoke an approval key |
 | `POST /v1/registrations/agents` | owner registrar key | register an agent and issue its Node, in one transaction |
 | `GET /v1/registrations/agents/:agentId` | owner registrar key | own agent |
-| `GET /v1/registrations/agents/:agentId/binding` | lifecycle subscription secret (HMAC, both directions) | what a resolver needs: ids, states, public keys |
+| `GET /v1/registrations/agents/:agentId/binding` | lifecycle subscription secret (HMAC, both directions) | what a resolver needs: ids, states, public keys (approval and execution) |
 
 Request bodies are built in `src/mvrs/syntheticAcme.js`. Signatures are Ed25519
 over `agentnet:mvrs:0.1:signed-record\n` + canonical JSON
@@ -73,18 +76,39 @@ Rules:
   Revoke an agent with `POST /nodes/:id/state`; the lifecycle feed carries it.
 - Registrations are immutable (migration 008). There is no update API.
 
+## Governance (ANR-006)
+
+**Suspending a principal** disables all of its scopes and open execution
+reservations at once. No Node is revoked. The status travels on the lifecycle
+feed (`LIFECYCLE_CONTRACT.md`, section 9), so resolvers apply it within the
+same bound as a Node revocation and need no extra call.
+
+- A principal can suspend only itself. It cannot name another one.
+- Suspending another principal, reinstating and retiring are operator actions
+  without an HTTP route: `npm run principal -- --suspend | --reinstate |
+  --retire --owner-slug <slug> --reason-code <code> --operator <ref>`.
+- Reinstating restores the scopes, not Execution Capsules signed earlier.
+  Retirement is final.
+- The database refuses a status change that skips the feed.
+
+**Revoking an approval key** is terminal. From then on it approves no agent and
+no delegation. **Scopes it approved earlier stay valid** until suspended,
+revoked, expired or withdrawn by the FI. After a key compromise, also suspend
+the principal or revoke the affected scopes. An active approval key signs the
+request, and may revoke itself. If no key can sign, the operator uses
+`npm run principal -- --revoke-key <key id> ...`.
+
+Both are written to the append-only `audit_log` under the principal id, with
+the actor and reason; a key revocation keeps the signed request.
+
 ## Known limits
 
-The first two are mandatory ANR-006 controls: `ANR-006_ENTRY_CONTROLS.md`.
-
-- No API revokes a representative's approval key (operator SQL only).
-- Suspending a principal blocks new registrations and publications, but does
-  not reach scopes already published. Revoke the agents' Nodes as well.
 - Identity verification references are recorded, not checked with the verifier.
+- No API adds an approval key. Once all are revoked, nothing new can be approved.
+- `--operator` is a statement by whoever has database access, not a login.
 
 ## Demonstration
 
 `node e2e/registration/harness.js` runs the synthetic Acme POC end to end on
-scratch databases (32 checks, about 25 s). No payment is initiated.
-`dev-closeout-verify.js` does the same against the local dev databases and
-leaves permanent rows under a new synthetic owner.
+scratch databases (33 checks, about 25 s); `node e2e/execution/harness.js` covers governance and
+Execution Capsules (25 checks). No payment is initiated.

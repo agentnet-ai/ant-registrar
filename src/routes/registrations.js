@@ -4,6 +4,10 @@
 //
 //   POST /v1/registrations/principal          owner key; register the principal
 //   GET  /v1/registrations/principal          owner key; own record
+//   GET  /v1/registrations/principal/governance   owner key; status, approval keys, history
+//   POST /v1/registrations/principal/suspension   owner key; suspend ITSELF (reinstating is
+//                                             for operators: scripts/principal.js)
+//   POST /v1/registrations/principal/keys/:keyId/revoke   owner key + approval signature
 //   POST /v1/registrations/agents             owner key; register agent + issue Node
 //   GET  /v1/registrations/agents/:agentId    owner key; own agent
 //   GET  /v1/registrations/agents/:agentId/binding
@@ -18,6 +22,7 @@ const db = require('../db');
 const authRegistrar = require('../middleware/authRegistrar');
 const sig = require('../services/lifecycleSignature');
 const registrations = require('../services/registrationService');
+const principals = require('../services/principalService');
 const { sendMappedError } = require('../utils/httpErrorMap');
 
 const PURPOSE_BINDING = 'agent-binding';
@@ -34,6 +39,19 @@ router.post('/principal', authRegistrar, handle(async (req, res) => {
 
 router.get('/principal', authRegistrar, handle(async (req, res) => {
   res.json(await registrations.getPrincipal(req.registrarAuth));
+}));
+
+router.get('/principal/governance', authRegistrar, handle(async (req, res) => {
+  res.json(await principals.principalGovernance(req.registrarAuth));
+}));
+
+router.post('/principal/suspension', authRegistrar, handle(async (req, res) => {
+  const { reason_code: reasonCode, reason } = req.body || {};
+  res.json(await principals.setPrincipalStatus({ ownerId: req.registrarAuth.ownerId, status: 'suspended', actor: req.registrarAuth, reasonCode, reason }));
+}));
+
+router.post('/principal/keys/:keyId/revoke', authRegistrar, handle(async (req, res) => {
+  res.json(await registrations.revokeApprovalKey(req.registrarAuth, req.params.keyId, req.body || {}));
 }));
 
 router.post('/agents', authRegistrar, handle(async (req, res) => {

@@ -6,10 +6,11 @@
 // verify, amounts sit inside the scope and FI ceilings, replay fields are
 // sane, synthetic data is marked as such).
 //
-// This is validation of registration records and fixtures. It is NOT
-// Execution processing: there is no authorization decision, no nonce store,
-// no daily-aggregate ledger and no FI call here. Scope authority (signed
-// delegation + signed FI permission -> scope) is in scopeAuthority.js.
+// This is validation of registration records and fixtures. Scope authority
+// (signed delegation + signed FI permission -> scope) is in
+// scopeAuthority.js; Execution Capsule authority in executionAuthority.js.
+// Nowhere here is there an authorization decision, a daily-aggregate ledger or
+// an FI call: those belong to the FI.
 //
 // SHARED: ant-resolver-public carries byte-identical copies of src/mvrs/*.js
 // and mvrs/v0.1/schemas/*.json. mvrs/v0.1/CONTRACT.sha256 lists their
@@ -44,7 +45,7 @@ const INTERNAL_ISSUERS = Object.freeze(['registrar', 'agentnet', 'principal', 'a
 
 // The agent signs exactly these EAC fields; everything else is attached later.
 const EAC_SIGNED_FIELDS = Object.freeze([
-  'mvrsVersion', 'recordType', 'environment', 'eacId', 'scope', 'principalId', 'agentId', 'nodeId',
+  'mvrsVersion', 'recordType', 'environment', 'eacId', 'scope', 'evidence', 'principalId', 'agentId', 'nodeId',
   'executionKeyId', 'transaction', 'transactionDigest', 'issuedAt', 'expiresAt', 'replay',
 ]);
 const MAX_EAC_TTL_SECONDS = 300;

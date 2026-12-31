@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### ANR-006 — authority governance and execution authorization
+
+- `npm run db:migrate` refuses to migrate an existing database unless a backup
+  was taken, restored and compared (`docs/DATABASE_MIGRATION_PREFLIGHT.md`).
+- Principals can be suspended, reinstated and retired; the status is published
+  on the lifecycle feed. Approval keys can be revoked by API with a signature.
+  `npm run principal` for operators. Migration 009.
+- **Behavior change:** the database refuses `UPDATE owners SET status` that does
+  not go through the feed.
+- MVRS: `executionAuthority.js` issues and checks Execution Capsules; payment
+  rail, action, beneficiary account reference and evidence added to the record.
+- The signed agent binding includes the agent's public execution keys.
+- `e2e/execution/`: POC harness and recovery measurement (ANR-REC-001).
+
 ### ANR-005 closeout
 
 - Mandatory migration preflight: a failed backup or restore verification stops

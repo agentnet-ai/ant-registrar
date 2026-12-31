@@ -102,9 +102,9 @@ test('live MySQL: migration baseline, upgrade path and integrity triggers', { sk
         'nodes', 'owner_aliases', 'owners', 'principal_registrations', 'registrar_keys', 'registration_keys',
       ]);
       const [triggers] = await c.query('SHOW TRIGGERS');
-      assert.equal(triggers.length, 14);
+      assert.equal(triggers.length, 15);
       const [[head]] = await c.query('SELECT last_seq FROM lifecycle_feed_head WHERE id = 1');
-      assert.equal(Number(head.last_seq), 0);
+      assert.equal(Number(head.last_seq), 1, '009: the seeded owner is on the feed, once');
       // 007: the seeded owner has a Registrar-issued v4 principal id.
       const [[seed]] = await c.query('SELECT owner_principal_id AS p FROM owners LIMIT 1');
       assert.match(seed.p, UUID_V4);
@@ -132,10 +132,10 @@ test('live MySQL: migration baseline, upgrade path and integrity triggers', { sk
       // even though migrations ran twice.
       const [snap] = await c.query('SELECT feed_seq, node_id, event_type, lifecycle_state, lifecycle_version FROM lifecycle_events ORDER BY feed_seq');
       assert.deepEqual(snap.map((r) => [Number(r.feed_seq), r.event_type, r.lifecycle_state, r.lifecycle_version]).map((r) => r.slice(1)).sort(),
-        [['SNAPSHOT', 'Active', 1], ['SNAPSHOT', 'Retired', 1]]);
-      assert.deepEqual(snap.map((r) => Number(r.feed_seq)), [1, 2]);
+        [['PRINCIPAL_STATE', 'Active', 1], ['SNAPSHOT', 'Active', 1], ['SNAPSHOT', 'Retired', 1]]);
+      assert.deepEqual(snap.map((r) => Number(r.feed_seq)), [1, 2, 3]);
       const [[head]] = await c.query('SELECT last_seq FROM lifecycle_feed_head WHERE id = 1');
-      assert.equal(Number(head.last_seq), 2);
+      assert.equal(Number(head.last_seq), 3);
       // 007 (reconciliation): existing owners keep owner_id and gain a stable
       // principal id; re-running migrations never re-issues it.
       const [[own]] = await c.query('SELECT owner_id, owner_principal_id AS p FROM owners');
@@ -179,7 +179,12 @@ test('live MySQL: migration baseline, upgrade path and integrity triggers', { sk
         "INSERT INTO lifecycle_events (feed_seq, node_id, owner_id, event_type, lifecycle_state, lifecycle_version, changed_at) " +
         "VALUES (99, '22222222-2222-4222-8222-222222222222', 1, 'X', 'Active', 1, NOW(3))"),
         (e) => e.code === 'ER_DUP_ENTRY', 'one event per node version');
-      assert.equal(await count(c, 'lifecycle_events'), 2);
+      assert.equal(await count(c, 'lifecycle_events'), 3);
+      // ANR-006: a status change nobody would be told about is refused.
+      await blocked(c, "UPDATE owners SET status = 'suspended' WHERE owner_id = 2");
+      await c.query("UPDATE owners SET status = 'retired', principal_version = principal_version + 1 WHERE owner_id = 2");
+      await blocked(c, "UPDATE owners SET status = 'active', principal_version = principal_version + 1 WHERE owner_id = 2");
+      await blocked(c, 'UPDATE owners SET principal_version = 0 WHERE owner_id = 2');
     } finally {
       await c.end();
     }
@@ -239,10 +244,10 @@ test('live MySQL: migration baseline, upgrade path and integrity triggers', { sk
       const audit = await call('GET', `/nodes/${id}/audit`);
       assert.equal(audit.body.events[0].eventType, 'REVOKED');
 
-      // ANR-003: the feed recorded issuance + revocation after the 2 legacy snapshots.
+      // ANR-003: the feed recorded issuance + revocation after the 2 legacy snapshots and the principal.
       const [feedRows] = await pool.query('SELECT feed_seq, event_type, lifecycle_state, lifecycle_version FROM lifecycle_events WHERE node_id = ? ORDER BY feed_seq', [id]);
       assert.deepEqual(feedRows.map((r) => [Number(r.feed_seq), r.event_type, r.lifecycle_state, r.lifecycle_version]),
-        [[3, 'ISSUED', 'Active', 1], [4, 'REVOKED', 'Revoked', 2]]);
+        [[4, 'ISSUED', 'Active', 1], [5, 'REVOKED', 'Revoked', 2]]);
 
       // Concurrent writers across many nodes: the feed stays gapless, unique,
       // commit-ordered, and every node's versions are 1..n in seq order.
@@ -258,7 +263,7 @@ test('live MySQL: migration baseline, upgrade path and integrity triggers', { sk
       const [[headRow]] = await pool.query('SELECT last_seq FROM lifecycle_feed_head WHERE id = 1');
       assert.equal(Number(headRow.last_seq), all.length);
       const ok = results.filter((r) => r.status === 200).length;
-      assert.equal(all.length, 4 + 12 + ok, 'exactly one event per committed change');
+      assert.equal(all.length, 5 + 12 + ok, 'exactly one event per committed change');
       for (const nid of ids) {
         const mine = all.filter((r) => r.node_id === nid);
         assert.deepEqual(mine.map((r) => r.lifecycle_version), mine.map((_, i) => i + 1), `versions of ${nid}`);

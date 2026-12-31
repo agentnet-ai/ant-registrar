@@ -11,13 +11,15 @@
 // transaction. A second writer blocks on that row until the first commits or
 // rolls back, so a reader that sees seq N has already been able to see every
 // seq < N, and a rolled-back transaction consumes no number. Lock order is
-// always node row -> head row, so writers cannot deadlock on it.
+// always owner row -> node row -> head row, so writers cannot deadlock on it.
 
 'use strict';
 
 const db = require('../db');
 
-const EVENT_TYPES = Object.freeze(['ISSUED', 'STATE_CHANGE', 'REVOKED', 'SNAPSHOT']);
+// PRINCIPAL_STATE (ANR-006): the subject (nodeId) is an owner principal id, not a
+// node. A consumer that does not know the type keeps a harmless row for it.
+const EVENT_TYPES = Object.freeze(['ISSUED', 'STATE_CHANGE', 'REVOKED', 'SNAPSHOT', 'PRINCIPAL_STATE']);
 const MAX_PAGE = 500;
 
 const fail = (code, message) => Object.assign(new Error(message), { code });

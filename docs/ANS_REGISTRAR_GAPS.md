@@ -22,7 +22,7 @@ Legend: **Met** = implemented and tested · **Partial** · **Gap** = not impleme
 | 8.7 | Mechanisms to revoke or retire | Met | `POST /nodes/:id/state`. |
 | 8.7 | Revocation includes timestamp, reason code, authority reference | Met | `reason_code` required; `actor_ref` = key id. |
 | 8.7 | Revocation must not erase history | Met | Lifecycle-only change; audit is append-only. |
-| 8.7 | Registrar-initiated revocation (e.g. against an owner's will) | Gap | Only the owning key can transition its nodes. There is no operator authority path. |
+| 8.7 | Registrar-initiated revocation (e.g. against an owner's will) | Partial | An operator can suspend or retire a principal (`npm run principal`), which disables all of its authority. A single node can still be changed only by its owner's key. |
 | 8.7 | Immutable logs of issuance, transitions, revocations | Met | DB triggers block UPDATE/DELETE. TRUNCATE by a DBA is not prevented, and there is no tamper-evident hash chain or external anchoring. |
 | 8.7 | Immutable logs of merge/split actions | Gap | No merge/split operations exist. |
 | 8.7 | Logs retained for node lifetime; accessible for review | Partial | Never deleted by the app. `GET /nodes/:id/audit`: lifecycle facts public; actor key id and free-text reason owner-only (ANR-002R). No export, reviewer role or retention policy. |
@@ -32,9 +32,9 @@ Legend: **Met** = implemented and tested · **Partial** · **Gap** = not impleme
 | 8.9 | Must not privilege publishers/ontologies | Met | No allowlists. |
 | 8.10 | Node Policy create/retrieve/versioned update, append-only | **Deferred** | No Node Policy model. |
 | 11.5 / 11.7 | Registrar compliance claims and signaling | Gap | No `/conformance` endpoint. The resolver has one to model from. |
-| — | Principal / agent registration | Partial | Synthetic data only (ANR-005, `docs/REGISTRATION_CONTRACT.md`). Verification references are recorded, not checked. No API to revoke an approval key. |
+| — | Principal / agent registration | Partial | Synthetic data only (ANR-005, `docs/REGISTRATION_CONTRACT.md`). Verification references are recorded, not checked. Approval keys can be revoked (ANR-006), not added. |
 | — | Scope Capsules | Partial | Built and checked here; published and resolved by ant-resolver-public (`docs/SCOPE_PUBLICATION.md` there). Synthetic data only. |
-| — | Execution Capsules | **Schema only** | MVRS v0.1 (`docs/MVRS_v0.1.md`). Processing is out of scope. |
+| — | Execution Capsules | Partial | Verification and single use in ant-resolver-public (ANR-006), synthetic data only. The FI's decision is outside AgentNet. |
 | — | Authenticated Registrar identity communications | **Gap (production gate)** | Feed, issuance and the agent binding (ANR-005, signed both ways) are authenticated. Identity API reads (nodes and owners) are neither authenticated nor signed. Required before production: HTTPS, response authenticity (mTLS or signed responses), caller authentication, fail closed. See `docs/OWNER_IDENTITY_DECISION.md`. |
 | — | Payment / economic integrations | **Deferred** | §8.10 forbids mandating them anyway. |
 

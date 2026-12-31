@@ -249,25 +249,22 @@ async function main() {
   const agentView = await call('GET', `${REG_URL}/v1/registrations/agents/${agent.agentId}`, null, K.acme);
   check(10, 'a revoked agent cannot receive a new scope and is shown as revoked', is(after, 409, 'AGENT_NOT_ACTIVE') && agentView.body.record.status === 'revoked', show(after));
 
-  // ── 12. ANR-006 entry controls: record today's behavior on published scopes ──
-  // (docs/ANR-006_ENTRY_CONTROLS.md). Operator SQL, because no API exists.
+  // ── 12. Authority governance (ANR-006; the full set is in e2e/execution) ──
   const held = await second('04');
   const heldScope = held.b.capsule.data;
   const next = () => publish(acme.publication(held.a, { previous: heldScope }));
-  await regPool.query("UPDATE owners SET status = 'suspended' WHERE owner_slug = 'acme'");
-  await sleep(1500); // longer than the feed pull interval
-  const suspended = { published_scope_still_verifies: (await verify(held.a, heldScope)).body.within_scope === true };
-  const pubSuspended = await next();
-  await regPool.query("UPDATE owners SET status = 'active' WHERE owner_slug = 'acme'");
-  check(12, 'a suspended principal cannot publish a new scope', is(pubSuspended, 409, 'AGENT_NOT_ACTIVE'), show(pubSuspended));
-  await regPool.query("UPDATE registration_keys SET status = 'revoked' WHERE holder_type = 'representative'");
-  await sleep(1500);
-  const keyRevoked = { published_scope_still_verifies: (await verify(held.a, heldScope)).body.within_scope === true };
+  const revocation = acme.keyRevocation(acme.keys.rep.keyId);
+  const kr = await call('POST', `${REG_URL}/v1/registrations/principal/keys/${acme.keys.rep.keyId}/revoke`, revocation, K.acme);
   const pubRevoked = await next();
   const regRevoked = await reg('agents', acme.agentRequest({}, { agentKey: newKey('agent-key-05') }));
-  check(12, 'a revoked approval key can approve no new scope and no new agent', is(pubRevoked, 403, 'DELEGATION_UNAUTHORIZED') && is(regRevoked, 403, 'REPRESENTATIVE_APPROVAL_INVALID'), show(pubRevoked, regRevoked));
-  results.observations = { principal_suspended: suspended, approval_key_revoked: keyRevoked };
-  console.log(`OBSERVED ${JSON.stringify(results.observations)}`);
+  check(12, 'a revoked approval key can approve no new scope and no new agent', kr.status === 200 && is(pubRevoked, 403, 'DELEGATION_UNAUTHORIZED') && is(regRevoked, 403, 'REPRESENTATIVE_APPROVAL_INVALID'), show(kr, pubRevoked, regRevoked));
+  check(12, 'scopes it approved earlier remain valid', (await verify(held.a, heldScope)).body.within_scope === true);
+  const su = await call('POST', `${REG_URL}/v1/registrations/principal/suspension`, { reason_code: 'security_hold' }, K.acme);
+  let r4;
+  const t4 = performance.now();
+  do { r4 = await verify(held.a, heldScope); } while (r4.status === 200 && performance.now() - t4 < 5000);
+  const pubSuspended = await next();
+  check(12, 'a suspended principal: its published scopes are refused and it cannot publish', su.status === 200 && is(r4, 403, 'PRINCIPAL_NOT_ACTIVE') && pubSuspended.status >= 400, show(su, r4, pubSuspended));
 
   // ── Evidence and secrets ──
   const [ev] = await resPool.query('SELECT version, evidence_json e FROM scope_publications WHERE agent_id = ? ORDER BY version', [agent.agentId]);

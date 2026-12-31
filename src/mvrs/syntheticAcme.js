@@ -12,6 +12,7 @@
 const crypto = require('crypto');
 const mvrs = require('./index');
 const authority = require('./scopeAuthority');
+const execution = require('./executionAuthority');
 
 const usd = (dollars) => ({ currency: 'USD', amountMinor: Math.round(dollars * 100) });
 const FI = Object.freeze({ partyId: 'synthetic-fi-first-example-bank', partyType: 'financial-institution', name: 'Synthetic First Example Bank (nonproduction)' });
@@ -118,7 +119,20 @@ function createAcme({ principalId = crypto.randomUUID(), now = Date.now() } = {}
   /** $475 to Vendor B. A verification fixture only: nothing is ever paid. */
   const transaction = (overrides = {}) => ({ amount: usd(475), counterpartyId: VENDOR_B.counterpartyId, paymentRail: 'ach', action: 'initiate_vendor_payment', purposeCode: 'procurement', ...overrides });
 
-  return { principalId, repId, keys, principalRequest, agentRequest, delegation, fiPermission, publication, envelope, transaction, signed };
+  /** The same payment as a complete MVRS transaction instruction, and a capsule for it. */
+  const instruction = (overrides = {}) => ({
+    transactionRef: `synthetic-invoice-${crypto.randomBytes(6).toString('hex')}`, amount: usd(475), counterparty: { ...VENDOR_B },
+    beneficiaryAccountRef: { issuer: 'synthetic-bank-b', ref: 'synthetic-account-token-b-0001' },
+    paymentRail: 'ach', action: 'initiate_vendor_payment', purposeCode: 'procurement', initiatedAt: iso(Date.now()), ...overrides,
+  });
+  const executionCapsule = (scope, tx = instruction(), options = {}) => execution.issueExecutionCapsule({ scope, transaction: tx, agentKey: keys.agent, ...options });
+  /** A signed request to revoke an approval key. */
+  function keyRevocation(keyId, { signer = keys.rep, ...overrides } = {}) {
+    const revocation = { requestType: 'approval-key-revocation', requestId: crypto.randomUUID(), environment: 'synthetic', principalId, requestedAt: iso(Date.now()), keyId, reasonCode: 'key_compromise', ...overrides };
+    return { revocation, signature: authority.signRecord(revocation, signer) };
+  }
+
+  return { instruction, executionCapsule, keyRevocation, principalId, repId, keys, principalRequest, agentRequest, delegation, fiPermission, publication, envelope, transaction, signed };
 }
 
 module.exports = { createAcme, newKey, usd, FI, VENDOR_A, VENDOR_B };
