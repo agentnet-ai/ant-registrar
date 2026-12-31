@@ -1,0 +1,101 @@
+{
+  "synthetic": true,
+  "payment_initiated": false,
+  "fi_decision_obtained": false,
+  "owner_slug": "synthetic-acme-anr006-4abcaf",
+  "checks": [
+    {
+      "name": "sync: head = delivered = applied after the migrations",
+      "ok": true,
+      "detail": "{\"head\":115,\"delivered\":115,\"applied\":115}"
+    },
+    {
+      "name": "sync: every existing principal is mirrored with its own status",
+      "ok": true,
+      "detail": "active suspended"
+    },
+    {
+      "name": "eligible: $475 to Synthetic Vendor B verified, reserved and consumed; the FI has decided nothing",
+      "ok": true,
+      "detail": "200 200 200"
+    },
+    {
+      "name": "refused: $525, a changed beneficiary, an expired capsule",
+      "ok": true,
+      "detail": "200:AMOUNT_EXCEEDS_SCOPE 200:TRANSACTION_MISMATCH 200:EXECUTION_EXPIRED"
+    },
+    {
+      "name": "replay: 20 concurrent attempts, one reservation and one commit",
+      "ok": true,
+      "detail": "1 and 1"
+    },
+    {
+      "name": "replay: still refused after a resolver restart, also by a new capsule for the same payment",
+      "ok": true,
+      "detail": "200:EXECUTION_ALREADY_COMMITTED 409:EXECUTION_ALREADY_COMMITTED 409:TRANSACTION_ALREADY_COMMITTED"
+    },
+    {
+      "name": "scope: the current version works; superseded and revoked versions are refused",
+      "ok": true,
+      "detail": "200 200:SCOPE_SUPERSEDED 200:SCOPE_REVOKED"
+    },
+    {
+      "name": "suspension: every scope and the open reservation are refused; no Node changed",
+      "ok": true,
+      "detail": "200:PRINCIPAL_NOT_ACTIVE 403:PRINCIPAL_NOT_ACTIVE"
+    },
+    {
+      "name": "reinstatement by the operator: scopes work again, the earlier capsule does not",
+      "ok": true,
+      "detail": "403:AUTHORITY_CHANGED_SINCE_ISSUE"
+    },
+    {
+      "name": "sync: a suspension made while the resolver was down is applied when it returns",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "representative key: revoked only with an approval signature; approves nothing new; earlier scopes stand",
+      "ok": true,
+      "detail": "403 200 403:DELEGATION_UNAUTHORIZED 403 200"
+    },
+    {
+      "name": "existing scopes: unchanged, not republished, no execution key, not usable",
+      "ok": true,
+      "detail": "5 scopes, 4 agents: 403:SCOPE_NOT_USABLE 403:SCOPE_NOT_USABLE 403:SCOPE_NOT_USABLE 403:SCOPE_NOT_USABLE"
+    },
+    {
+      "name": "withdrawn: Nodes revoked, principal retired, nothing verifies",
+      "ok": true,
+      "detail": "200 200 200"
+    },
+    {
+      "name": "sync: settled at the end",
+      "ok": true,
+      "detail": "{\"head\":127,\"delivered\":127,\"applied\":127}"
+    },
+    {
+      "name": "evidence: one commit event per commit; no credential or signature in the logs",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "added": {
+    "nodes": [
+      "786991a0-80ca-4941-8bea-309b19fd8b65",
+      "9f32a715-a866-43f0-bf61-8b109d891f7e",
+      "8df45d24-b435-4955-a3f6-2a74526d73d8"
+    ],
+    "withdrawn": [
+      "principal retired",
+      "registrar key",
+      "publisher key",
+      "FI key"
+    ]
+  },
+  "cursors": {
+    "head": 127,
+    "delivered": 127,
+    "applied": 127
+  }
+}

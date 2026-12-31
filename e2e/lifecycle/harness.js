@@ -142,9 +142,15 @@ async function main() {
   process.env.REGISTRAR_API_KEY = key;
   const ids = await issueNodes(470);
   check('capsulizer issued nodes through the registrar with its Bearer key', ids.length === 470);
-  await sleep(1500);
-  const [[sub0]] = await regPool.query('SELECT delivered_seq, attempts, last_error FROM lifecycle_subscriptions WHERE name = ?', [SUB]);
+  // The first push may find the resolver still starting; the Registrar retries
+  // on its 5 s timer, so allow one such interval.
   const [[head0]] = await regPool.query('SELECT last_seq FROM lifecycle_feed_head');
+  let sub0;
+  for (let i = 0; i < 70; i += 1) {
+    [[sub0]] = await regPool.query('SELECT delivered_seq, attempts, last_error FROM lifecycle_subscriptions WHERE name = ?', [SUB]);
+    if (Number(sub0.delivered_seq) === Number(head0.last_seq)) break;
+    await sleep(100);
+  }
   check('issuance events pushed to the resolver (delivered_seq = head)', Number(sub0.delivered_seq) === Number(head0.last_seq), `delivered ${sub0.delivered_seq} / head ${head0.last_seq}`);
   let pool = ids.slice();
   const take = (n) => pool.splice(0, n);

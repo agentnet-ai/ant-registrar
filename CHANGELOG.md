@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### ANR-006 closeout
+
+- Dev databases migrated to 009 / 017 and verified: existing rows kept, rerun
+  changes nothing.
+- `e2e/execution/dev-closeout-verify.js`: the demonstration on the dev databases.
+- Lifecycle harness: allows one push retry interval after start-up. It failed
+  when the first push found the resolver still starting.
+
 ### ANR-006 — authority governance and execution authorization
 
 - `npm run db:migrate` refuses to migrate an existing database unless a backup
