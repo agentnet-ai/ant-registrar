@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### ANR-007A — ledger assignment only for eligible agents
+
+- `npm run ledger -- --assign-unassigned` and `--assign-agent` refuse agents whose Node
+  or principal is not active, whose identity cannot be verified or who have no valid
+  execution key (`AGENT_NOT_ELIGIBLE`). `--assign-unassigned` reports assigned,
+  excluded and unresolved agents; its output format changed.
+
 ### ANR-007 — ledger governance and FI authorization contract
 
 - The Registrar assigns each agent its one execution ledger, versioned, audited and

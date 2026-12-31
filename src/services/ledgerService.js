@@ -21,6 +21,7 @@ const { normalizeReason } = require('./lifecycle');
 const { withTransaction } = require('./nodeService');
 const { lockOwner } = require('./principalService');
 const notifier = require('./lifecycleNotifier');
+const mvrs = require('../mvrs');
 
 const EVENT_AGENT_LEDGER = 'AGENT_LEDGER';
 const LEDGER_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -77,6 +78,42 @@ async function append(conn, { agentId, nodeId, ownerId, prior, ledgerId, handove
 }
 const stateOf = (ledgerId) => (ledgerId ? 'Active' : 'Inactive');
 
+const parseJson = (v) => (typeof v === 'string' ? JSON.parse(v) : v);
+
+/**
+ * Why this agent must not be given a ledger, or null. The caller holds the owner
+ * row; the Node is locked here, so neither can change before the assignment commits.
+ *   excluded    a governance decision or an expiry stands against it
+ *   unresolved  its identity evidence is missing or contradicts itself
+ * Nothing is repaired: that would be inventing authority.
+ */
+async function ineligibility(conn, agentId, owner, now = Date.now()) {
+  const excluded = (reason) => ({ outcome: 'excluded', reason });
+  const unresolved = (reason) => ({ outcome: 'unresolved', reason });
+  const [[a]] = await conn.execute(
+    `SELECT a.principal_id, a.node_id, a.environment, a.record_json, a.record_digest,
+            p.owner_id AS principal_owner_id, p.environment AS principal_environment, p.record_json AS principal_json, p.record_digest AS principal_digest
+       FROM agent_registrations a LEFT JOIN principal_registrations p ON p.principal_id = a.principal_id WHERE a.agent_id = ?`,
+    [agentId],
+  );
+  const [[node]] = await conn.execute('SELECT owner_id, state FROM nodes WHERE id = ? FOR UPDATE', [a.node_id]);
+  if (node.state !== 'Active') return excluded(`node_${node.state.toLowerCase()}`);
+  if (owner.status !== 'active') return excluded(`principal_${owner.status}`);
+
+  if (a.principal_owner_id == null) return unresolved('principal_not_registered');
+  const agent = parseJson(a.record_json);
+  const principal = parseJson(a.principal_json);
+  const same = Number(node.owner_id) === Number(a.principal_owner_id) && owner.owner_principal_id === a.principal_id
+    && principal.principalId === a.principal_id && agent.principalId === a.principal_id && agent.agentId === agentId && agent.nodeId === a.node_id
+    && a.environment === a.principal_environment;
+  if (!same || Number(owner.principal_version) === 0) return unresolved('principal_identity_mismatch');
+  if (mvrs.sha256(agent).value !== a.record_digest || mvrs.sha256(principal).value !== a.principal_digest) return unresolved('registration_record_altered');
+
+  const [keys] = await conn.execute("SELECT key_id FROM registration_keys WHERE holder_type = 'agent' AND holder_id = ? AND status = 'active' FOR SHARE", [agentId]);
+  const usable = agent.executionKeys.some((k) => keys.some((x) => x.key_id === k.keyId) && (!k.notAfter || Date.parse(k.notAfter) > now));
+  return usable ? null : excluded('no_valid_execution_key');
+}
+
 /** At registration: the default ledger, or nothing when none is configured (the agent then cannot execute). */
 async function assignDefault(conn, { agentId, nodeId, ownerId, actor }) {
   const [rows] = await conn.execute("SELECT ledger_id FROM execution_ledgers WHERE is_default = 1 AND status = 'active' FOR SHARE");
@@ -94,9 +131,9 @@ async function change(agentId, why, fn) {
   const result = await withTransaction(async (conn) => {
     const [rows] = await conn.execute('SELECT a.node_id, n.owner_id FROM agent_registrations a JOIN nodes n ON n.id = a.node_id WHERE a.agent_id = ?', [agentId]);
     if (!rows.length) throw fail('AGENT_NOT_FOUND', 'Agent not found');
-    await lockOwner(conn, rows[0].owner_id);
+    const owner = await lockOwner(conn, rows[0].owner_id);
     const prior = await currentAssignment(agentId, conn);
-    return append(conn, { agentId, nodeId: rows[0].node_id, ownerId: rows[0].owner_id, prior, ...why, ...(await fn(conn, prior)) });
+    return append(conn, { agentId, nodeId: rows[0].node_id, ownerId: rows[0].owner_id, prior, ...why, ...(await fn(conn, prior, owner)) });
   });
   notifier.kick(); // after COMMIT
   return result;
@@ -110,24 +147,44 @@ async function closeAssignment({ agentId, actor, reasonCode, reason }) {
   });
 }
 
-/** The first assignment, or step 2 of a move. */
+/** The first assignment, or step 2 of a move. Only for an eligible agent. */
 async function assignLedger({ agentId, ledgerId, handoverDigest = null, actor, reasonCode, reason }) {
-  return change(agentId, { actor, ...normalizeReason(reasonCode, reason) }, async (conn, prior) => {
+  return change(agentId, { actor, ...normalizeReason(reasonCode, reason) }, async (conn, prior, owner) => {
     if (prior && prior.ledgerId) throw fail('LEDGER_ASSIGNMENT_CONFLICT', 'close the current assignment first');
     if (prior ? !DIGEST_RE.test(String(handoverDigest)) : handoverDigest) throw fail('LEDGER_HANDOVER_REQUIRED', 'a reassignment, and only a reassignment, needs the handover digest printed by the resolver\'s execution:ledger --import');
+    const no = await ineligibility(conn, agentId, owner);
+    if (no) throw Object.assign(fail('AGENT_NOT_ELIGIBLE', `the agent cannot be assigned a ledger: ${no.reason}`), no);
     const [rows] = await conn.execute("SELECT ledger_id FROM execution_ledgers WHERE ledger_id = ? AND status = 'active' FOR SHARE", [ledgerId]);
     if (!rows.length) throw fail('LEDGER_NOT_ACTIVE', 'no such active ledger');
     return { ledgerId, handoverDigest };
   });
 }
 
-/** Give every agent that never had a ledger the default one. */
+/**
+ * Give the default ledger to every eligible agent that never had one. Each agent is
+ * its own transaction, so a run can be interrupted or repeated: agents that have, or
+ * had, an assignment are not touched. Every registered agent is accounted for.
+ */
 async function assignUnassigned({ actor, reasonCode, reason }) {
+  normalizeReason(reasonCode, reason);
   const [d] = await db.execute('SELECT ledger_id FROM execution_ledgers WHERE is_default = 1');
   if (!d.length) throw fail('LEDGER_NOT_ACTIVE', 'no default ledger is configured');
-  const [rows] = await db.execute('SELECT a.agent_id FROM agent_registrations a WHERE NOT EXISTS (SELECT 1 FROM agent_ledger_assignments l WHERE l.agent_id = a.agent_id) ORDER BY a.agent_id');
-  const out = [];
-  for (const r of rows) out.push(await assignLedger({ agentId: r.agent_id, ledgerId: d[0].ledger_id, actor, reasonCode, reason }));
+  const ledgerId = d[0].ledger_id;
+  const [agents] = await db.execute('SELECT agent_id FROM agent_registrations ORDER BY agent_id');
+  const [[bare]] = await db.execute('SELECT COUNT(*) AS n FROM nodes n WHERE NOT EXISTS (SELECT 1 FROM agent_registrations a WHERE a.node_id = n.id)');
+  const out = { ledgerId, registeredAgents: agents.length, assigned: [], alreadyAssigned: 0, excluded: [], unresolved: [], nodesWithoutAgent: Number(bare.n) };
+  for (const { agent_id: agentId } of agents) {
+    const prior = await currentAssignment(agentId);
+    if (prior && prior.ledgerId) { out.alreadyAssigned += 1; continue; }
+    if (prior) { out.excluded.push({ agentId, reason: 'assignment_closed' }); continue; } // only a handover may reopen it
+    try {
+      out.assigned.push(await assignLedger({ agentId, ledgerId, actor, reasonCode, reason }));
+    } catch (e) {
+      if (e.code === 'LEDGER_NOT_ACTIVE') throw e;
+      if (e.code === 'LEDGER_ASSIGNMENT_CONFLICT') out.alreadyAssigned += 1; // another run was first
+      else out[e.outcome || 'unresolved'].push({ agentId, reason: e.reason || e.code || 'error' });
+    }
+  }
   return out;
 }
 

@@ -232,7 +232,7 @@ function scenarios(name, start, skip) {
         assert.equal(made.status, 201, made.text);
         const id = made.body.record.agentId;
         assert.deepEqual([made.body.executionLedger, await mine(id), (await agents(second)).body.executionLedger], Array(3).fill({ ledgerId: L1, version: 1 }));
-        assert.deepEqual((await ledgers.assignUnassigned(why)).map((a) => a.agentId), [agent.agentId]);
+        assert.deepEqual((await ledgers.assignUnassigned(why)).assigned.map((a) => a.agentId), [agent.agentId]);
 
         await assert.rejects(ledgers.assignLedger({ agentId: id, ledgerId: L2, handoverDigest: digest, ...why }), { code: 'LEDGER_ASSIGNMENT_CONFLICT' });
         await assert.rejects(ledgers.retireLedger(L1), { code: 'LEDGER_IN_USE' });

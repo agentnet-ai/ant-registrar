@@ -18,6 +18,9 @@ agent: each agent has at most one current ledger.
 - An agent never moves directly. The assignment is first **closed**, so that no
   ledger is valid, and then a new ledger is assigned with the digest of the
   handover of what was already consumed. The database enforces both.
+- Only an eligible agent is assigned: its Node and principal are active, its
+  registration records are intact and name the same principal as the Node's owner, and
+  it has an unexpired execution key. Nothing is repaired or reactivated for it.
 - A retired ledger is never used again. A ledger with agents cannot be retired.
 
 ## On the lifecycle feed
@@ -46,6 +49,18 @@ npm run ledger -- --retire <ledger id> --operator <ref>
 The ledger id is shown by the resolver's `npm run execution:ledger -- --show`. The
 handover is made with the resolver's `--export-agent` and `--import`; without it
 the new ledger refuses the agent.
+
+`--assign-unassigned` gives the default ledger to eligible agents that never had one
+and can be repeated. It accounts for every registered agent:
+
+| Result | Meaning |
+|---|---|
+| `assigned` | assigned by this run |
+| `alreadyAssigned` | not touched |
+| `excluded` | Node or principal not active, assignment closed, or no valid execution key |
+| `unresolved` | identity evidence missing or contradictory, or a failed write: look into it; the command exits 2 |
+
+`nodesWithoutAgent` counts Nodes that no registered agent uses; they are never assigned.
 
 ## Migration 010
 
