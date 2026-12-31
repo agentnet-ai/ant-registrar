@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### ANR-006R — global execution replay protection
+
+- MVRS: `replay.ledgerId` names the one execution ledger that may consume an
+  Execution Capsule. Optional in the schema, required for verification.
+  `issueExecutionCapsule` requires it.
+- No migration and no change to the API.
+
 ### ANR-006 closeout
 
 - Dev databases migrated to 009 / 017 and verified: existing rows kept, rerun

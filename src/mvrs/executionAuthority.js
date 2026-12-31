@@ -5,6 +5,8 @@
 //
 // An Execution Capsule says: this agent, using its registered key, asks to
 // execute THIS transaction under THIS scope version, once, before this time.
+// "Once" means in the one execution ledger it names (replay.ledgerId, ANR-006R):
+// a resolver using another ledger refuses it, so no two can both consume it.
 // It is delegated authority, not approval. A capsule that carries anything
 // that looks like an FI decision is refused: the FI answers in its own channel.
 //
@@ -41,11 +43,13 @@ function transactionDenial(scope, tx) {
 /**
  * Agent side: issue a capsule for one transaction. Refuses anything outside the
  * scope. This is a convenience, not the control: a verifier repeats every check.
+ * ledgerId: from GET /v1/execution/ledger of the resolver that will be used.
  */
-function issueExecutionCapsule({ scope, transaction, agentKey, ttlSeconds = DEFAULT_TTL_SECONDS, now = Date.now() }) {
+function issueExecutionCapsule({ scope, transaction, agentKey, ledgerId, ttlSeconds = DEFAULT_TTL_SECONDS, now = Date.now() }) {
   const denial = scopeWindowDenial(scope, now) || transactionDenial(scope, transaction);
   if (denial) throw fail(denial, 'the transaction is outside the current scope');
   if (!Number.isInteger(ttlSeconds) || ttlSeconds < 1 || ttlSeconds > mvrs.MAX_EAC_TTL_SECONDS) throw fail('EXECUTION_TTL_INVALID', `ttlSeconds must be 1-${mvrs.MAX_EAC_TTL_SECONDS}`);
+  if (!ledgerId) throw fail('EXECUTION_LEDGER_REQUIRED', 'a capsule must name the execution ledger that may consume it');
   const eac = {
     mvrsVersion: '0.1', recordType: 'execution-authorization-capsule', environment: scope.environment, eacId: crypto.randomUUID(),
     scope: { scopeCapsuleId: scope.scopeCapsuleId, version: scope.version, contentDigest: scope.contentDigest },
@@ -53,7 +57,7 @@ function issueExecutionCapsule({ scope, transaction, agentKey, ttlSeconds = DEFA
     principalId: scope.principalId, agentId: scope.agentId, nodeId: scope.nodeId, executionKeyId: agentKey.keyId,
     transaction, transactionDigest: mvrs.transactionDigest(transaction),
     issuedAt: new Date(now).toISOString(), expiresAt: new Date(now + ttlSeconds * 1000).toISOString(),
-    replay: { nonce: crypto.randomBytes(24).toString('base64url'), singleUse: true, ttlSeconds },
+    replay: { nonce: crypto.randomBytes(24).toString('base64url'), singleUse: true, ttlSeconds, ledgerId },
     fiAuthorization: { fi: { partyId: scope.fiPermission.permissionRef.issuer, partyType: 'financial-institution' }, decision: 'pending', constraints: { stepUpRequired: false } },
     status: 'requested',
   };

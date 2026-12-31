@@ -100,7 +100,8 @@ async function main() {
       return { a, b, key, scope: b.capsule.data };
     };
     const [one, two, three] = [await agent('01'), await agent('02'), await agent('03')];
-    const capsule = (x = one, tx = acme.instruction(), o = {}) => ex.issueExecutionCapsule({ scope: x.scope, transaction: tx, agentKey: x.key, ...o });
+    const ledgerId = (await call('GET', `${RES_URL}/v1/execution/ledger`, null, pk.credential)).body.ledger_id;
+    const capsule = (x = one, tx = acme.instruction(), o = {}) => ex.issueExecutionCapsule({ ledgerId, scope: x.scope, transaction: tx, agentKey: x.key, ...o });
     const oversized = () => { const { agentSignature, ...e } = JSON.parse(JSON.stringify(capsule())); e.transaction.amount = usd(525); e.transactionDigest = mvrs.transactionDigest(e.transaction); return ex.signExecutionCapsule(e, one.key); };
 
     // ── Eligibility for one transaction ──

@@ -27,7 +27,9 @@ function newKey(keyId) {
 }
 const signed = (record, key) => ({ record, signature: authority.signRecord(record, key) });
 
-function createAcme({ principalId = crypto.randomUUID(), now = Date.now() } = {}) {
+const SYNTHETIC_LEDGER = '00000000-0000-1000-8000-00000000acce'; // no such ledger: pass the real one to use its capsules
+
+function createAcme({ principalId = crypto.randomUUID(), now = Date.now(), ledgerId = SYNTHETIC_LEDGER } = {}) {
   const repId = crypto.randomUUID();
   const tag = crypto.randomBytes(4).toString('hex');
   const keys = { rep: newKey(`rep-key-${tag}`), agent: newKey(`agent-key-${tag}`), fi: newKey(`synthetic-fi-${tag}`) };
@@ -125,7 +127,7 @@ function createAcme({ principalId = crypto.randomUUID(), now = Date.now() } = {}
     beneficiaryAccountRef: { issuer: 'synthetic-bank-b', ref: 'synthetic-account-token-b-0001' },
     paymentRail: 'ach', action: 'initiate_vendor_payment', purposeCode: 'procurement', initiatedAt: iso(Date.now()), ...overrides,
   });
-  const executionCapsule = (scope, tx = instruction(), options = {}) => execution.issueExecutionCapsule({ scope, transaction: tx, agentKey: keys.agent, ...options });
+  const executionCapsule = (scope, tx = instruction(), options = {}) => execution.issueExecutionCapsule({ scope, transaction: tx, agentKey: keys.agent, ledgerId, ...options });
   /** A signed request to revoke an approval key. */
   function keyRevocation(keyId, { signer = keys.rep, ...overrides } = {}) {
     const revocation = { requestType: 'approval-key-revocation', requestId: crypto.randomUUID(), environment: 'synthetic', principalId, requestedAt: iso(Date.now()), keyId, reasonCode: 'key_compromise', ...overrides };

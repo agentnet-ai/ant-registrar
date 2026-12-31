@@ -81,7 +81,8 @@ async function main() {
     return { a, b, key: key || acme.keys.agent, scope: b.capsule.data };
   }
   const one = await agentWithScope('01');
-  const capsule = (x = one, tx = acme.instruction(), options = {}) => ex.issueExecutionCapsule({ scope: x.scope, transaction: tx, agentKey: x.key, ...options });
+  const ledgerId = (await call('GET', `${RES_URL}/v1/execution/ledger`, null, PK.acme)).body.ledger_id;
+  const capsule = (x = one, tx = acme.instruction(), options = {}) => ex.issueExecutionCapsule({ ledgerId, scope: x.scope, transaction: tx, agentKey: x.key, ...options });
   const rogue = (edit) => { const { agentSignature, ...eac } = JSON.parse(JSON.stringify(capsule())); edit(eac); eac.transactionDigest = mvrs.transactionDigest(eac.transaction); return ex.signExecutionCapsule(eac, one.key); };
 
   // ── The POC payment ──
@@ -203,7 +204,7 @@ async function main() {
     await call('POST', `${RES_URL}/v1/publish/node-request`, { node_id: ar.body.record.nodeId, publisher: 'synthetic-rival-publisher', domain: 'rival.invalid' }, PK.rival);
     const b1 = rivalOwner.publication(ar.body.record);
     const b2 = rivalOwner.publication(ar.body.record, { previous: b1.capsule.data });
-    const e1 = rivalOwner.executionCapsule(b1.capsule.data);
+    const e1 = rivalOwner.executionCapsule(b1.capsule.data, undefined, { ledgerId });
     for (const [p, b] of [['capsule', b1], ['capsule-version', b2]]) { const r = await call('POST', `${RES_URL}/v1/publish/${p}`, b, PK.rival); if (r.status !== 201) throw new Error(`second scope: ${show(r)}`); }
     return verify(e1, e1.transaction, 'rival');
   }

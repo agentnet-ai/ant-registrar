@@ -19,19 +19,20 @@ const setup = () => {
   const key = { keyId: agent.keyId, x: agent.jwk.x, notBefore: new Date(NOW - 1e6).toISOString(), notAfter: null };
   /** An agent that signs whatever it likes, bypassing issueExecutionCapsule. */
   const rogue = (edit) => {
-    const { agentSignature, ...eac } = clone(ex.issueExecutionCapsule({ scope, transaction: tx, agentKey: agent, now: NOW }));
+    const { agentSignature, ...eac } = clone(ex.issueExecutionCapsule({ ledgerId: LEDGER, scope, transaction: tx, agentKey: agent, now: NOW }));
     edit(eac);
     return ex.signExecutionCapsule(eac, agent);
   };
   const check = (eac, { transaction = eac.transaction, s = scope, now = NOW, max = 60 } = {}) => ex.attachmentDenial(eac) || ex.signatureDenial(eac, key, now) || ex.authorityDenial({ eac, transaction, scope: s, now, maxTtlSeconds: max });
   return { acme, scope, tx, agent, key, rogue, check };
 };
+const LEDGER = '00000000-0000-1000-8000-00000000acce';
 const retarget = (eac, change) => { Object.assign(eac.transaction, change); eac.transactionDigest = mvrs.transactionDigest(eac.transaction); };
 
 test('issued capsules are valid MVRS records, 60 s by default, unique, and undecided by the FI', () => {
   const { scope, tx, agent, check } = setup();
-  const a = ex.issueExecutionCapsule({ scope, transaction: tx, agentKey: agent, now: NOW });
-  const b = ex.issueExecutionCapsule({ scope, transaction: tx, agentKey: agent, now: NOW });
+  const a = ex.issueExecutionCapsule({ ledgerId: LEDGER, scope, transaction: tx, agentKey: agent, now: NOW });
+  const b = ex.issueExecutionCapsule({ ledgerId: LEDGER, scope, transaction: tx, agentKey: agent, now: NOW });
   assert.deepEqual(mvrs.validateRecord(a).errors, []);
   assert.equal(Date.parse(a.expiresAt) - Date.parse(a.issuedAt), 60000);
   assert.ok(a.eacId !== b.eacId && a.replay.nonce !== b.replay.nonce);
@@ -39,9 +40,17 @@ test('issued capsules are valid MVRS records, 60 s by default, unique, and undec
   assert.equal(check(a), null);
 });
 
+test('a capsule names the one ledger that may consume it, under the agent signature', () => {
+  const { scope, tx, agent, check } = setup();
+  const eac = ex.issueExecutionCapsule({ ledgerId: LEDGER, scope, transaction: tx, agentKey: agent, now: NOW });
+  assert.equal(eac.replay.ledgerId, LEDGER);
+  assert.equal(check({ ...eac, replay: { ...eac.replay, ledgerId: LEDGER.replace('acce', 'bad0') } }), 'EXECUTION_SIGNATURE_INVALID');
+  assert.throws(() => ex.issueExecutionCapsule({ scope, transaction: tx, agentKey: agent, now: NOW }), { code: 'EXECUTION_LEDGER_REQUIRED' });
+});
+
 test('issuance refuses anything outside the scope', () => {
   const { acme, scope, agent } = setup();
-  const issue = (over, extra = {}) => () => ex.issueExecutionCapsule({ scope, transaction: acme.instruction(over), agentKey: agent, now: NOW, ...extra });
+  const issue = (over, extra = {}) => () => ex.issueExecutionCapsule({ ledgerId: LEDGER, scope, transaction: acme.instruction(over), agentKey: agent, now: NOW, ...extra });
   assert.throws(issue({ amount: usd(525) }), { code: 'AMOUNT_EXCEEDS_SCOPE' });
   assert.throws(issue({ counterparty: { counterpartyId: 'synthetic-vendor-x', name: 'X' } }), { code: 'COUNTERPARTY_NOT_IN_SCOPE' });
   assert.throws(issue({ paymentRail: 'wire' }), { code: 'PAYMENT_RAIL_NOT_IN_SCOPE' });
@@ -91,7 +100,7 @@ test('signature: altered content, wrong credential, unknown key, key validity wi
 test('lifetime: 30, 60 and 120 s end exactly on time; the verifier sets the maximum', () => {
   const { scope, tx, agent, rogue, check } = setup();
   for (const ttl of [30, 60, 120]) {
-    const eac = ex.issueExecutionCapsule({ scope, transaction: tx, agentKey: agent, ttlSeconds: ttl, now: NOW });
+    const eac = ex.issueExecutionCapsule({ ledgerId: LEDGER, scope, transaction: tx, agentKey: agent, ttlSeconds: ttl, now: NOW });
     assert.deepEqual([check(eac, { max: 120, now: NOW + ttl * 1000 - 1 }), check(eac, { max: 120, now: NOW + ttl * 1000 })], [null, 'EXECUTION_EXPIRED'], `${ttl} s`);
     assert.equal(check(eac), ttl > 60 ? 'EXECUTION_TTL_INVALID' : null);
   }
@@ -113,7 +122,7 @@ test('a transaction for which the FI demands step-up is refused: no provider is 
   const { acme } = setup();
   const agent = { agentId: crypto.randomUUID(), nodeId: crypto.randomUUID() };
   const scope = acme.publication(agent, { edit: (s) => { s.fiRestrictions = { ...s.fiRestrictions, stepUpAboveAmount: usd(100) }; } }).capsule.data;
-  const issue = (amount) => () => ex.issueExecutionCapsule({ scope, transaction: acme.instruction({ amount }), agentKey: acme.keys.agent, now: NOW });
+  const issue = (amount) => () => ex.issueExecutionCapsule({ ledgerId: LEDGER, scope, transaction: acme.instruction({ amount }), agentKey: acme.keys.agent, now: NOW });
   assert.throws(issue(usd(475)), { code: 'STEP_UP_EVIDENCE_UNAVAILABLE' });
   assert.ok(issue(usd(100))());
 });

@@ -67,7 +67,8 @@
       "properties": {
         "nonce": { "type": "string", "pattern": "^[A-Za-z0-9_-]{22,86}$", "description": "At least 128 random bits, base64url. A verifier records (agentId, nonce) until expiresAt and refuses a repeat." },
         "singleUse": { "const": true },
-        "ttlSeconds": { "type": "integer", "minimum": 1, "maximum": 300, "description": "expiresAt - issuedAt, at most 5 minutes." }
+        "ttlSeconds": { "type": "integer", "minimum": 1, "maximum": 300, "description": "expiresAt - issuedAt, at most 5 minutes." },
+        "ledgerId": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "description": "The one execution ledger that may consume this capsule. A resolver using any other ledger refuses it. Required for verification (ANR-006R)." }
       },
       "x-mvrs": { "presence": "required", "issuer": "agent" }
     },
