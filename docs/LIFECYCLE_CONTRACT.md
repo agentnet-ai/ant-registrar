@@ -98,6 +98,9 @@ state rewinds delivery to where it really is. A failed delivery records
 `attempts`, a machine `last_error` code and `next_attempt_at` (capped
 exponential backoff, 1–30 s with jitter); a background pass (default every
 5 s) retries due subscriptions, so delivery survives restarts on both sides.
+Subscribers are served independently: one that hangs does not delay the others. A
+push without an answer is sent again on another connection after 0.5 s, then 1 s and
+so on; a failed one is retried when its backoff ends.
 
 ### Pull (reconciliation)
 ```
@@ -105,14 +108,19 @@ GET <registrar>/v1/lifecycle/events?after=<applied_seq>&limit=<n≤500>
 x-ans-lifecycle-subscription: <name>
 x-ans-signature: t=<unix ms>,v1=<hex HMAC-SHA256(secret, "<t>.lifecycle-feed:<name>:<after>:<limit>")>
 → 200 { "after", "headSeq", "nextAfter", "caughtUp", "events": [ ... ] }
+  x-ans-signature: t=<unix ms>,v1=<hex HMAC-SHA256(secret, "<t>.lifecycle-feed-response:<request's x-ans-signature>:<raw body>")>
 ```
+
+The answer is signed over the request's own signature (ANR-007), so it is an answer
+to this request and no other. ant-resolver-public refuses one that is not.
 
 The resolver pulls from its persisted cursor at start-up (restart and
 reconnection recovery), every `REGISTRAR_LIFECYCLE_PULL_INTERVAL_MS`
-(default 15 s; missed-push recovery), and immediately when a push reveals a
+(default 5 s; missed-push recovery), and immediately when a push reveals a
 gap. `headSeq` is read before the events, so a resolver that has applied
 through `headSeq` is provably caught up as of that read; it then records
-`last_confirmed_at`.
+`last_confirmed_at`, as of when it **sent** the request. Only a pull does this. A
+push may be delayed or repeated, so it delivers facts and proves no freshness.
 
 ### Authentication
 One shared secret per subscriber (≥ 32 characters). The Registrar keeps only
@@ -176,9 +184,9 @@ exists in the resolvers today (`resolution_events.fee_microunits` is always 0).
 | Condition | Bound on a resolver serving a revoked node |
 |---|---|
 | Push healthy | push latency (measured; see ANR-003 report) |
-| Push lost, pull healthy | ≤ pull interval (15 s) + one pull |
+| Push lost, pull healthy | ≤ pull interval (5 s) + one pull |
 | Resolver down | none while down; on start it pulls before serving more than a moment (measured) |
-| Registrar unreachable | discovery: until the Registrar is reachable again (last known state governs); **payment: ≤ `LIFECYCLE_MAX_STALENESS_MS` (60 s), then denied** |
+| Registrar unreachable | discovery: until the Registrar is reachable again (last known state governs); **payment: ≤ `LIFECYCLE_MAX_STALENESS_MS` (60 s), then denied; Execution Capsules: ≤ `EXECUTION_MAX_AUTHORITY_AGE_MS` (15 s)** |
 
 ## 7. Operations
 
@@ -199,7 +207,7 @@ npm run db:migrate                     # applies 012 + 013
 REGISTRAR_BASE_URL=https://<registrar>
 REGISTRAR_LIFECYCLE_SUBSCRIPTION=resolver-public
 REGISTRAR_LIFECYCLE_SECRET=<same value>
-REGISTRAR_LIFECYCLE_PULL_INTERVAL_MS=15000   # optional
+REGISTRAR_LIFECYCLE_PULL_INTERVAL_MS=5000    # optional
 LIFECYCLE_MAX_STALENESS_MS=60000             # optional
 ```
 Without the subscription settings the resolver runs as before; push returns
@@ -240,6 +248,9 @@ denied with `PRINCIPAL_NOT_ACTIVE` for every node of a principal that is not
 Active. Scopes and Execution Capsules also require a reported status: silence is
 `PRINCIPAL_STATE_UNKNOWN`. Publishing a scope catches up with the feed first, so
 a principal registered just before is known.
+
+**Ledger assignments (ANR-007)** use the same mechanism, with the agent id as the
+subject: `docs/LEDGER_GOVERNANCE.md`.
 
 **Recovery (ANR-REC-001).** While the Registrar is unreachable the resolver
 repeats its pull after 250 ms, doubling to 1 s, instead of waiting for the

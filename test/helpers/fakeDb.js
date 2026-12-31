@@ -23,6 +23,7 @@ function createFakeDb() {
     owners: [], owner_aliases: [], nodes: [], audit_log: [], registrar_keys: [], seq: 0,
     lifecycle_events: [], feed_head: 0, lifecycle_subscriptions: [],
     principal_registrations: [], agent_registrations: [], registration_keys: [],
+    execution_ledgers: [], agent_ledger_assignments: [],
   };
   const statements = [];
   let pendingFailure = null;
@@ -136,14 +137,14 @@ function createFakeDb() {
       return [{ affectedRows: 1 }];
     }
     if (sql.startsWith('INSERT INTO lifecycle_events')) {
-      const [feed_seq, node_id, owner_id, event_type, prior_state, lifecycle_state, lifecycle_version, reason_code] = params;
+      const [feed_seq, node_id, owner_id, event_type, prior_state, lifecycle_state, lifecycle_version, reason_code, ledger_id] = params;
       if (state.lifecycle_events.some((e) => e.feed_seq === feed_seq || (e.node_id === node_id && e.lifecycle_version === lifecycle_version))) {
         throw Object.assign(new Error('dup'), { code: 'ER_DUP_ENTRY' });
       }
-      state.lifecycle_events.push({ feed_seq, node_id, owner_id, event_type, prior_state, lifecycle_state, lifecycle_version, reason_code, changed_at: new Date().toISOString() });
+      state.lifecycle_events.push({ feed_seq, node_id, owner_id, event_type, prior_state, lifecycle_state, lifecycle_version, reason_code, ledger_id, changed_at: new Date().toISOString() });
       return [{ affectedRows: 1 }];
     }
-    if (sql.startsWith('SELECT e.feed_seq, e.node_id, e.owner_id, o.owner_principal_id, e.event_type, e.prior_state, e.lifecycle_state, e.lifecycle_version, e.reason_code, e.changed_at FROM lifecycle_events e LEFT JOIN owners o ON o.owner_id = e.owner_id WHERE e.feed_seq > ? AND e.feed_seq <= ? ORDER BY e.feed_seq ASC LIMIT ?')) {
+    if (sql.startsWith('SELECT e.feed_seq, e.node_id, e.owner_id, o.owner_principal_id, e.event_type, e.prior_state, e.lifecycle_state, e.lifecycle_version, e.reason_code, e.ledger_id, e.changed_at FROM lifecycle_events e LEFT JOIN owners o ON o.owner_id = e.owner_id WHERE e.feed_seq > ? AND e.feed_seq <= ? ORDER BY e.feed_seq ASC LIMIT ?')) {
       const [after, head, limit] = params.map(Number);
       return [state.lifecycle_events.filter((e) => e.feed_seq > after && e.feed_seq <= head).sort((a, b) => a.feed_seq - b.feed_seq).slice(0, limit)
         .map((e) => ({ ...clone(e), owner_principal_id: (ownerById(e.owner_id) || {}).owner_principal_id || null }))];
@@ -187,6 +188,12 @@ function createFakeDb() {
       state[table].push(row);
       return [{ affectedRows: 1 }];
     };
+    // ── ledger governance (migration 010) ──
+    if (sql === "SELECT ledger_id FROM execution_ledgers WHERE is_default = 1 AND status = 'active' FOR SHARE") return [state.execution_ledgers.filter((l) => l.is_default).map(clone)];
+    if (sql.startsWith('INSERT INTO agent_ledger_assignments')) return insert('agent_ledger_assignments', [['agent_id', 'version']]);
+    if (/^SELECT version, ledger_id, handover_digest, assigned_at FROM agent_ledger_assignments WHERE agent_id = \? ORDER BY version DESC LIMIT 1( FOR UPDATE)?$/.test(sql)) {
+      return [state.agent_ledger_assignments.filter((a) => a.agent_id === params[0]).sort((a, b) => b.version - a.version).slice(0, 1).map((a) => ({ assigned_at: new Date().toISOString(), ...clone(a) }))];
+    }
     // ── principal governance (migration 009) ──
     if (sql === 'SELECT owner_id, owner_principal_id, status, principal_version FROM owners WHERE owner_id = ? FOR UPDATE') {
       const o = ownerById(params[0]);

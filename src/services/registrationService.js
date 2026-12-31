@@ -27,6 +27,7 @@ const { verifyRecordSignature } = require('../mvrs/scopeAuthority');
 const { appendEvent } = require('./auditService');
 const { withTransaction, assertOwnerActive, issueNodeOn } = require('./nodeService');
 const principals = require('./principalService');
+const ledgers = require('./ledgerService');
 const notifier = require('./lifecycleNotifier');
 
 const EVENT_AGENT_REGISTERED = 'AGENT_REGISTERED';
@@ -169,7 +170,7 @@ async function registerAgent(auth, body = {}, { now = Date.now() } = {}) {
   const request = body.registration;
   const digest = isObject(request) ? mvrs.sha256(request).value : null;
   const repeated = await findAgentByRequest(digest, auth.ownerPrincipalId);
-  if (repeated) return { alreadyRegistered: true, ...repeated };
+  if (repeated) return { alreadyRegistered: true, ...repeated, executionLedger: ledgerView(await ledgers.currentAssignment(repeated.record.agentId)) };
   assertRequest(auth, request, 'agent-registration', ['displayName', 'operator', 'declaredPurpose', 'executionKeys', 'registeredBy'], now);
 
   const principal = await findPrincipal(auth.ownerPrincipalId);
@@ -187,8 +188,9 @@ async function registerAgent(auth, body = {}, { now = Date.now() } = {}) {
 
   let record;
   let node;
+  let ledger;
   try {
-    ({ record, node } = await withTransaction(async (conn) => {
+    ({ record, node, ledger } = await withTransaction(async (conn) => {
       await lockActiveOwner(conn, auth.ownerId);
       // Read under the owner lock, so a key revoked a moment ago approves nothing.
       const [approvers] = await conn.execute(
@@ -214,11 +216,12 @@ async function registerAgent(auth, body = {}, { now = Date.now() } = {}) {
       await appendEvent(conn, {
         nodeId: rec.nodeId, eventType: EVENT_AGENT_REGISTERED, ownerId: auth.ownerId, actor: auth, payload: { agentId: rec.agentId, approvedByKey: approver.key_id },
       });
-      return { record: rec, node: issued };
+      const assigned = await ledgers.assignDefault(conn, { agentId: rec.agentId, nodeId: rec.nodeId, ownerId: auth.ownerId, actor: auth });
+      return { record: rec, node: issued, ledger: assigned };
     }));
   } catch (err) { throw mapDuplicate(err); }
   notifier.kick();
-  return { alreadyRegistered: false, record, nodeState: node.state };
+  return { alreadyRegistered: false, record, nodeState: node.state, executionLedger: ledgerView(ledger) };
 }
 
 const AGENT_SELECT = `SELECT a.record_json, a.record_digest, a.principal_id, a.node_id, a.environment,
@@ -231,6 +234,9 @@ const AGENT_SELECT = `SELECT a.record_json, a.record_digest, a.principal_id, a.n
 const AGENT_STATUS = Object.freeze({ Active: 'active', Inactive: 'suspended', Retired: 'revoked', Revoked: 'revoked' });
 const agentView = (row) => ({ record: { ...parseJson(row.record_json), status: AGENT_STATUS[row.state] || 'revoked' }, nodeState: row.state });
 
+/** The ledger the agent must name in its capsules. Decided by an operator, never by a request. */
+const ledgerView = (a) => (a ? { ledgerId: a.ledgerId, version: a.version } : null);
+
 async function findAgentByRequest(digest, principalId) {
   if (!digest) return null;
   const [rows] = await db.execute(`${AGENT_SELECT} WHERE a.request_digest = ? AND a.principal_id = ?`, [digest, principalId]);
@@ -241,7 +247,7 @@ async function findAgentByRequest(digest, principalId) {
 async function getAgent(auth, agentId) {
   const [rows] = await db.execute(`${AGENT_SELECT} WHERE a.agent_id = ? AND a.principal_id = ?`, [agentId, auth.ownerPrincipalId]);
   if (!rows.length) throw fail('AGENT_NOT_FOUND', 'Agent not found');
-  return agentView(rows[0]);
+  return { ...agentView(rows[0]), executionLedger: ledgerView(await ledgers.currentAssignment(agentId)) };
 }
 
 async function getPrincipal(auth) {

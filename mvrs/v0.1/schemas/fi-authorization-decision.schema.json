@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agentnet:mvrs:0.1:fi-authorization-decision",
+  "title": "MVRS v0.1 FI authorization decision",
+  "description": "The FI's answer to one fi-authorization-request, signed with a key registered for that FI. Only the FI issues it; AgentNet records it and never creates or infers one. The highest sequence for a payment is current. decline is final for the payment.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["mvrsVersion", "recordType", "environment", "decisionId", "paymentId", "fi", "requestDigest", "transactionDigest", "sequence", "decision", "decisionRef", "policyRef", "decidedAt"],
+  "properties": {
+    "mvrsVersion": {"$ref": "urn:agentnet:mvrs:0.1:common#/$defs/mvrsVersion", "x-mvrs": {"presence": "required", "issuer": "financial-institution"}},
+    "recordType": {"const": "fi-authorization-decision", "x-mvrs": {"presence": "required", "issuer": "financial-institution"}},
+    "environment": {"$ref": "urn:agentnet:mvrs:0.1:common#/$defs/environment", "x-mvrs": {"presence": "required", "issuer": "financial-institution"}},
+    "decisionId": {"$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid", "x-mvrs": {"presence": "required", "issuer": "financial-institution"}},
+    "paymentId": {"type": "string", "pattern": "^anpay1_[A-Za-z0-9_-]{43}$", "x-mvrs": {"presence": "required", "issuer": "financial-institution"}},
+    "fi": {"$ref": "urn:agentnet:mvrs:0.1:common#/$defs/partyRef", "x-mvrs": {"presence": "required", "issuer": "financial-institution"}},
+    "requestDigest": {"$ref": "urn:agentnet:mvrs:0.1:common#/$defs/digest", "description": "Digest of the fi-authorization-request that was decided.", "x-mvrs": {"presence": "required", "issuer": "financial-institution"}},
+    "transactionDigest": {"$ref": "urn:agentnet:mvrs:0.1:common#/$defs/digest", "x-mvrs": {"presence": "required", "issuer": "financial-institution"}},
+    "sequence": {"type": "integer", "minimum": 1, "maximum": 1000000, "description": "Increases with every decision for the payment, so an earlier one cannot be replayed over a later one.", "x-mvrs": {"presence": "required", "issuer": "financial-institution"}},
+    "decision": {"enum": ["approve", "pend", "decline"], "x-mvrs": {"presence": "required", "issuer": "financial-institution"}},
+    "decisionRef": {"$ref": "urn:agentnet:mvrs:0.1:common#/$defs/externalRef", "description": "The FI's own record of this decision.", "x-mvrs": {"presence": "required", "issuer": "financial-institution"}},
+    "policyRef": {"$ref": "urn:agentnet:mvrs:0.1:common#/$defs/externalRef", "description": "The FI policy that was applied. AgentNet does not interpret it.", "x-mvrs": {"presence": "required", "issuer": "financial-institution"}},
+    "riskEvidenceRefs": {"type": "array", "uniqueItems": true, "maxItems": 16, "items": {"$ref": "urn:agentnet:mvrs:0.1:common#/$defs/externalRef"}, "x-mvrs": {"presence": "optional", "issuer": "financial-institution"}},
+    "decidedAt": {"$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp", "x-mvrs": {"presence": "required", "issuer": "financial-institution"}},
+    "validUntil": {"$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp", "description": "An approval is used before this time or not at all.", "x-mvrs": {"presence": "conditional", "condition": "decision is approve", "issuer": "financial-institution"}}
+  },
+  "allOf": [{"if": {"properties": {"decision": {"const": "approve"}}, "required": ["decision"]}, "then": {"required": ["validUntil"]}}]
+}

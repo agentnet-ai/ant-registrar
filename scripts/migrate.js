@@ -39,6 +39,7 @@ const MIGRATION_SEQUENCE = [
   { file: 'migrations/007_owner_principal_id.sql' },
   { file: 'migrations/008_mvrs_registrations.sql' },
   { file: 'migrations/009_authority_governance.sql' },
+  { file: 'migrations/010_ledger_governance.sql' },
 ];
 
 async function columnExists(conn, table, column) {

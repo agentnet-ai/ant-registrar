@@ -9,6 +9,7 @@
 // This is validation of registration records and fixtures. Scope authority
 // (signed delegation + signed FI permission -> scope) is in
 // scopeAuthority.js; Execution Capsule authority in executionAuthority.js.
+// The records exchanged with the FI are in fiAuthorization.js.
 // Nowhere here is there an authorization decision, a daily-aggregate ledger or
 // an FI call: those belong to the FI.
 //
@@ -37,6 +38,9 @@ const RECORD_SCHEMAS = Object.freeze({
   'principal-delegation': `${ID_PREFIX}principal-delegation`,
   'scope-capsule': `${ID_PREFIX}scope-capsule`,
   'execution-authorization-capsule': `${ID_PREFIX}execution-authorization-capsule`,
+  'fi-authorization-request': `${ID_PREFIX}fi-authorization-request`,
+  'fi-authorization-decision': `${ID_PREFIX}fi-authorization-decision`,
+  'fi-payment-status': `${ID_PREFIX}fi-payment-status`,
 });
 
 // Issuers outside AgentNet ("externally issued" fields).

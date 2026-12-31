@@ -98,11 +98,11 @@ test('live MySQL: migration baseline, upgrade path and integrity triggers', { sk
       assert.equal(second.find((r) => r.file.includes('001_')).status, 'skipped');
       const [tables] = await c.query('SHOW TABLES');
       assert.deepEqual(tables.map((r) => Object.values(r)[0]).sort(), [
-        'agent_registrations', 'audit_log', 'lifecycle_events', 'lifecycle_feed_head', 'lifecycle_subscriptions',
+        'agent_ledger_assignments', 'agent_registrations', 'audit_log', 'execution_ledgers', 'lifecycle_events', 'lifecycle_feed_head', 'lifecycle_subscriptions',
         'nodes', 'owner_aliases', 'owners', 'principal_registrations', 'registrar_keys', 'registration_keys',
       ]);
       const [triggers] = await c.query('SHOW TRIGGERS');
-      assert.equal(triggers.length, 15);
+      assert.equal(triggers.length, 20);
       const [[head]] = await c.query('SELECT last_seq FROM lifecycle_feed_head WHERE id = 1');
       assert.equal(Number(head.last_seq), 1, '009: the seeded owner is on the feed, once');
       // 007: the seeded owner has a Registrar-issued v4 principal id.

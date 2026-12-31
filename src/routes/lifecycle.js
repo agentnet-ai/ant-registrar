@@ -21,6 +21,7 @@ const { sendMappedError } = require('../utils/httpErrorMap');
 
 const router = Router();
 
+const PURPOSE_FEED_RESPONSE = 'lifecycle-feed-response';
 const INT_RE = /^\d{1,15}$/;
 const denied = (res) => res.status(401).json({ error: 'lifecycle feed authentication failed', code: 'LIFECYCLE_AUTH_FAILED' });
 
@@ -52,7 +53,11 @@ router.get('/events', async (req, res) => {
     const { events, headSeq } = await readFeed({ after, limit });
     db.execute('UPDATE lifecycle_subscriptions SET last_pull_at = NOW(3) WHERE id = ?', [subs[0].id]).catch(() => {});
     const nextAfter = events.length ? events[events.length - 1].seq : after;
-    return res.json({ after, headSeq, nextAfter, caughtUp: nextAfter >= headSeq, events });
+    // Signed over the request's own signature, so an answer can neither be forged
+    // nor be an earlier one replayed to hide a later suspension.
+    const body = JSON.stringify({ after, headSeq, nextAfter, caughtUp: nextAfter >= headSeq, events });
+    res.set(sig.SIGNATURE_HEADER, sig.sign(process.env[subs[0].secret_ref], PURPOSE_FEED_RESPONSE, `${req.get(sig.SIGNATURE_HEADER)}:${body}`));
+    return res.type('application/json').send(body);
   } catch (err) {
     return sendMappedError(res, err);
   }

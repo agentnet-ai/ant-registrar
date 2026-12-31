@@ -80,6 +80,8 @@ async function main() {
     if (p.status !== 201) throw new Error(`scope ${label}: ${show(p)}`);
     return { a, b, key: key || acme.keys.agent, scope: b.capsule.data };
   }
+  const assigned = (await call('GET', `${RES_URL}/v1/execution/ledger`, null, PK.acme)).body.ledger_id;
+  await run(REG, ['scripts/ledger.js', '--register', assigned, '--label', 'harness', '--default', '--operator', 'harness'], regEnv);
   const one = await agentWithScope('01');
   const ledgerId = (await call('GET', `${RES_URL}/v1/execution/ledger`, null, PK.acme)).body.ledger_id;
   const capsule = (x = one, tx = acme.instruction(), options = {}) => ex.issueExecutionCapsule({ ledgerId, scope: x.scope, transaction: tx, agentKey: x.key, ...options });

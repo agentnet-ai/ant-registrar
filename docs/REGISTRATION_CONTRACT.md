@@ -57,7 +57,7 @@ profile already has the shape:
 | `POST /v1/registrations/principal/suspension` `{ reason_code }` | owner registrar key | suspend **itself** |
 | `POST /v1/registrations/principal/keys/:keyId/revoke` `{ revocation, signature }` | owner registrar key **and** an active approval key's signature | revoke an approval key |
 | `POST /v1/registrations/agents` | owner registrar key | register an agent and issue its Node, in one transaction |
-| `GET /v1/registrations/agents/:agentId` | owner registrar key | own agent |
+| `GET /v1/registrations/agents/:agentId` | owner registrar key | own agent, with its assigned `executionLedger` (`LEDGER_GOVERNANCE.md`) |
 | `GET /v1/registrations/agents/:agentId/binding` | lifecycle subscription secret (HMAC, both directions) | what a resolver needs: ids, states, public keys (approval and execution) |
 
 Request bodies are built in `src/mvrs/syntheticAcme.js`. Signatures are Ed25519

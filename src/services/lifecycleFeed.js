@@ -18,8 +18,10 @@
 const db = require('../db');
 
 // PRINCIPAL_STATE (ANR-006): the subject (nodeId) is an owner principal id, not a
-// node. A consumer that does not know the type keeps a harmless row for it.
-const EVENT_TYPES = Object.freeze(['ISSUED', 'STATE_CHANGE', 'REVOKED', 'SNAPSHOT', 'PRINCIPAL_STATE']);
+// node. AGENT_LEDGER (ANR-007): the subject is an agent id and ledgerId its only
+// valid execution ledger, null when none is. A consumer that does not know a type
+// keeps a harmless row for it.
+const EVENT_TYPES = Object.freeze(['ISSUED', 'STATE_CHANGE', 'REVOKED', 'SNAPSHOT', 'PRINCIPAL_STATE', 'AGENT_LEDGER']);
 const MAX_PAGE = 500;
 
 const fail = (code, message) => Object.assign(new Error(message), { code });
@@ -28,7 +30,7 @@ const fail = (code, message) => Object.assign(new Error(message), { code });
  * Append one lifecycle fact using `conn` (inside the caller's transaction).
  * Returns the allocated feed_seq.
  */
-async function appendLifecycleEvent(conn, { nodeId, ownerId, eventType, priorState = null, state, version, reasonCode = null }) {
+async function appendLifecycleEvent(conn, { nodeId, ownerId, eventType, priorState = null, state, version, reasonCode = null, ledgerId = null }) {
   if (!EVENT_TYPES.includes(eventType)) throw fail('LIFECYCLE_EVENT_INVALID', `unknown lifecycle event type ${eventType}`);
   if (!Number.isInteger(version) || version < 1) throw fail('LIFECYCLE_EVENT_INVALID', 'lifecycle version must be a positive integer');
 
@@ -39,9 +41,9 @@ async function appendLifecycleEvent(conn, { nodeId, ownerId, eventType, priorSta
   const seq = Number(head[0].last_seq) + 1;
   await conn.execute(
     `INSERT INTO lifecycle_events
-       (feed_seq, node_id, owner_id, event_type, prior_state, lifecycle_state, lifecycle_version, reason_code, changed_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(3))`,
-    [seq, nodeId, ownerId, eventType, priorState, state, version, reasonCode],
+       (feed_seq, node_id, owner_id, event_type, prior_state, lifecycle_state, lifecycle_version, reason_code, ledger_id, changed_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(3))`,
+    [seq, nodeId, ownerId, eventType, priorState, state, version, reasonCode, ledgerId],
   );
   await conn.execute('UPDATE lifecycle_feed_head SET last_seq = ? WHERE id = 1', [seq]);
   return seq;
@@ -63,6 +65,7 @@ function toWireEvent(row) {
     state: row.lifecycle_state,
     version: Number(row.lifecycle_version),
     reasonCode: row.reason_code || null,
+    ...(row.event_type === 'AGENT_LEDGER' ? { ledgerId: row.ledger_id || null } : {}),
     changedAt: toIso(row.changed_at),
   };
 }
@@ -84,7 +87,7 @@ async function readFeed({ after = 0, limit = MAX_PAGE } = {}) {
   const headSeq = await getHeadSeq();
   const [rows] = await db.getPool().query(
     `SELECT e.feed_seq, e.node_id, e.owner_id, o.owner_principal_id, e.event_type, e.prior_state,
-            e.lifecycle_state, e.lifecycle_version, e.reason_code, e.changed_at
+            e.lifecycle_state, e.lifecycle_version, e.reason_code, e.ledger_id, e.changed_at
        FROM lifecycle_events e
        LEFT JOIN owners o ON o.owner_id = e.owner_id
       WHERE e.feed_seq > ? AND e.feed_seq <= ?

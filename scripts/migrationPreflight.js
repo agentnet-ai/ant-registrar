@@ -59,6 +59,8 @@ async function verifiedBackup(s, { directory, log = () => {}, afterRestore = nul
 
   const original = dump(s, s.database);
   if (original.length === 0) throw fail('the backup is empty');
+  // Two dumps cut short at the same place are equal. A complete one ends like this.
+  if (!original.toString('latin1').trimEnd().endsWith('SET SQL_NOTES=@OLD_SQL_NOTES */;')) throw fail('the backup is incomplete');
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   fs.writeFileSync(file, original, { mode: 0o600, flag: 'wx' });
   log(`backup written: ${file}`);

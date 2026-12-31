@@ -19,6 +19,7 @@ const { allowedEnvironments } = require('../src/services/registrationService');
 const mvrs = require('../src/mvrs');
 const { signRecord } = require('../src/mvrs/scopeAuthority');
 const { createAcme, newKey } = require('../src/mvrs/syntheticAcme');
+const { readFeed } = require('../src/services/lifecycleFeed');
 const { createFakeDb } = require('./helpers/fakeDb');
 
 const SUB = 'resolver-test';
@@ -79,7 +80,7 @@ function scenarios(name, start, skip) {
     const principal = (body, key = KEY) => call('POST', '/v1/registrations/principal', body, key);
     const agents = (body, key = KEY) => call('POST', '/v1/registrations/agents', body, key);
     const FEED = `SELECT e.feed_seq, e.node_id, e.owner_id, o.owner_principal_id,
-      e.event_type, e.prior_state, e.lifecycle_state, e.lifecycle_version, e.reason_code, e.changed_at
+      e.event_type, e.prior_state, e.lifecycle_state, e.lifecycle_version, e.reason_code, e.ledger_id, e.changed_at
       FROM lifecycle_events e LEFT JOIN owners o ON o.owner_id = e.owner_id
       WHERE e.feed_seq > ? AND e.feed_seq <= ? ORDER BY e.feed_seq ASC LIMIT ?`;
     let feedStart = 0;
@@ -200,7 +201,7 @@ function scenarios(name, start, skip) {
         assert.equal((await binding(agent.agentId)).body.ownerStatus, 'suspended');
         assert.equal((await binding(agent.agentId)).body.nodeState, 'Active', 'no Node is revoked');
         assert.notEqual((await agents(acme.agentRequest({}, { agentKey: newKey('while-suspended') }))).status, 201);
-        assert.equal(await b.count('nodes'), nodes);
+        assert.equal(await b.count('nodes'), 1);
         const [events] = await b.pool.query(FEED, [0, 999, 999]);
         assert.deepEqual(events.filter((e) => e.node_id === b.principals[0]).map((e) => [e.lifecycle_state, Number(e.lifecycle_version)]), [['Active', 1], ['Inactive', 2]]);
 
@@ -209,6 +210,50 @@ function scenarios(name, start, skip) {
         assert.deepEqual(g.events.filter((e) => e.eventType === 'PRINCIPAL_STATE').map((e) => e.newState), ['Active', 'Inactive', 'Active'], 'history is kept');
         assert.equal((await history(RIVAL)).events.some((e) => e.eventType === 'APPROVAL_KEY_REVOKED' || e.newState === 'Retired'), false);
         await assert.rejects(principals.setPrincipalStatus({ ownerId: owner, status: 'active', actor: {}, reasonCode: 'again_x' }), { code: 'INVALID_TRANSITION' });
+      });
+
+      if (b.admin) await t.test('execution ledger: assigned by the Registrar only, on the feed, moved only through a closed assignment', async () => {
+        const ledgers = require('../src/services/ledgerService');
+        const actor = { method: 'operator_cli', keyId: 'it' };
+        const why = { actor, reasonCode: 'synthetic_test' };
+        const [L1, L2, digest] = [crypto.randomUUID(), crypto.randomUUID(), 'a'.repeat(64)];
+        const mine = async (id) => (await call('GET', `/v1/registrations/agents/${id}`, null, KEY)).body.executionLedger;
+        const events = async (id) => (await readFeed({ after: 0, limit: 500 })).events.filter((e) => e.nodeId === id).map((e) => [e.eventType, e.version, e.state, e.ledgerId]);
+        assert.equal(await mine(agent.agentId), null, 'no ledger was configured');
+        await assert.rejects(ledgers.assignUnassigned(why), { code: 'LEDGER_NOT_ACTIVE' });
+        await ledgers.registerLedger({ ledgerId: L1, label: 'one', makeDefault: true, operator: 'it' });
+        await ledgers.registerLedger({ ledgerId: L2, label: 'two', operator: 'it' });
+        await assert.rejects(ledgers.registerLedger({ ledgerId: L2, label: 'two', operator: 'it' }), { code: 'LEDGER_ALREADY_REGISTERED' });
+
+        // A new agent gets the default with its registration; it cannot ask for one.
+        const second = acme.agentRequest({}, { agentKey: newKey('ledger-agent') });
+        await refused(agents({ ...second, registration: { ...second.registration, ledgerId: L2 } }), 400, 'REGISTRATION_INVALID');
+        const made = await agents(second);
+        assert.equal(made.status, 201, made.text);
+        const id = made.body.record.agentId;
+        assert.deepEqual([made.body.executionLedger, await mine(id), (await agents(second)).body.executionLedger], Array(3).fill({ ledgerId: L1, version: 1 }));
+        assert.deepEqual((await ledgers.assignUnassigned(why)).map((a) => a.agentId), [agent.agentId]);
+
+        await assert.rejects(ledgers.assignLedger({ agentId: id, ledgerId: L2, handoverDigest: digest, ...why }), { code: 'LEDGER_ASSIGNMENT_CONFLICT' });
+        await assert.rejects(ledgers.retireLedger(L1), { code: 'LEDGER_IN_USE' });
+        const closing = await Promise.allSettled([1, 2, 3].map(() => ledgers.closeAssignment({ agentId: id, ...why })));
+        assert.equal(closing.filter((r) => r.status === 'fulfilled').length, 1, 'one of three concurrent closes');
+        assert.deepEqual(await mine(id), { ledgerId: null, version: 2 });
+        await assert.rejects(ledgers.assignLedger({ agentId: id, ledgerId: L2, ...why }), { code: 'LEDGER_HANDOVER_REQUIRED' });
+        await ledgers.assignLedger({ agentId: id, ledgerId: L2, handoverDigest: digest, ...why });
+        assert.deepEqual(await events(id), [['AGENT_LEDGER', 1, 'Active', L1], ['AGENT_LEDGER', 2, 'Inactive', null], ['AGENT_LEDGER', 3, 'Active', L2]]);
+        const [[audit]] = await b.admin.query("SELECT COUNT(*) n FROM audit_log WHERE event_type = 'AGENT_LEDGER' AND node_id = ? AND actor_type IS NOT NULL", [made.body.record.nodeId]);
+        assert.equal(Number(audit.n), 3);
+
+        // The database refuses what the service would never write.
+        const raw = (version, ledger, d) => b.admin.query("INSERT INTO agent_ledger_assignments (agent_id, version, ledger_id, handover_digest, reason_code, actor_type, actor_ref) VALUES (?, ?, ?, ?, 'x', 'x', 'x')", [id, version, ledger, d]);
+        for (const args of [[4, L1, digest], [5, null, null], [3, null, null]]) await assert.rejects(raw(...args), String(args));
+        for (const sql of ['UPDATE agent_ledger_assignments SET ledger_id = NULL', 'DELETE FROM agent_ledger_assignments', 'DELETE FROM execution_ledgers']) await assert.rejects(b.admin.query(sql), { sqlState: '45000' }, sql);
+        await ledgers.closeAssignment({ agentId: id, ...why });
+        await ledgers.retireLedger(L2);
+        await assert.rejects(ledgers.assignLedger({ agentId: id, ledgerId: L2, handoverDigest: digest, ...why }), { code: 'LEDGER_NOT_ACTIVE' });
+        await assert.rejects(raw(5, L2, digest), /not active/);
+        await assert.rejects(b.admin.query("UPDATE execution_ledgers SET status = 'active' WHERE ledger_id = ?", [L2]), /cannot be reactivated/);
       });
 
       await t.test('approval key: revocation needs the owner key and an approval signature, is terminal and recorded', async () => {
@@ -255,11 +300,12 @@ function scenarios(name, start, skip) {
       }
 
       await t.test('revoking the Node revokes the agent; a repeated request does not bring it back', async () => {
+        const before = await b.count('nodes');
         assert.equal((await call('POST', `/nodes/${agent.nodeId}/state`, { state: 'Revoked', reason_code: 'agent_retired' }, KEY)).status, 200);
         const view = await call('GET', `/v1/registrations/agents/${agent.agentId}`, null, KEY);
         assert.deepEqual([view.body.record.status, view.body.nodeState], ['revoked', 'Revoked']);
         assert.equal((await binding(agent.agentId)).body.nodeState, 'Revoked');
-        assert.equal(await b.count('nodes'), 1);
+        assert.equal(await b.count('nodes'), before);
       });
     } finally {
       await new Promise((r) => server.close(r));

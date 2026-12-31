@@ -13,6 +13,8 @@
 // * A failed delivery increments attempts and schedules next_attempt_at with
 //   capped exponential backoff. A background interval retries due
 //   subscriptions, so delivery survives registrar or resolver restarts.
+// * Subscriptions are served independently: one that hangs or fails does not
+//   delay a suspension on its way to the others.
 // * Resolvers also pull the feed (GET /v1/lifecycle/events) to reconcile, so
 //   correctness never depends on any single push arriving.
 //
@@ -27,6 +29,7 @@ const sig = require('./lifecycleSignature');
 const defaults = Object.freeze({
   intervalMs: 5000,
   timeoutMs: 5000,
+  hedgeMs: 500,
   baseBackoffMs: 1000,
   maxBackoffMs: 30000,
   batchSize: 500,
@@ -37,8 +40,8 @@ let opts = { ...defaults };
 let fetchImpl = (...a) => fetch(...a);
 let started = false;
 let timer = null;
-let running = null;
-let again = false;
+const passes = new Set();
+const busy = new Map(); // subscription id -> did something arrive during its delivery
 
 function backoffMs(attempts) {
   const raw = Math.min(opts.maxBackoffMs, opts.baseBackoffMs * 2 ** Math.min(attempts, 16));
@@ -46,12 +49,15 @@ function backoffMs(attempts) {
 }
 
 async function recordFailure(sub, code) {
+  const delay = backoffMs(Number(sub.attempts) || 0);
+  // When it is due, not at the next interval: a suspension may be waiting.
+  if (started) setTimeout(() => { if (started) runPass(); }, delay + 5).unref();
   await db.execute(
     `UPDATE lifecycle_subscriptions
         SET attempts = attempts + 1, last_attempt_at = NOW(3), last_error = ?,
             next_attempt_at = DATE_ADD(NOW(3), INTERVAL ? MICROSECOND)
       WHERE id = ?`,
-    [code, backoffMs(Number(sub.attempts) || 0) * 1000, sub.id],
+    [code, delay * 1000, sub.id],
   );
   return { subscription: sub.name, ok: false, error: code };
 }
@@ -64,6 +70,32 @@ async function recordSuccess(sub, ack) {
       WHERE id = ?`,
     [ack, sub.id],
   );
+}
+
+/**
+ * POST one batch. A request sent into a dead connection hangs until its timeout,
+ * and with it every later event for that resolver, so it is sent again (on another
+ * connection) after hedgeMs, then after twice that, and so on. The first outcome
+ * counts; receiving a batch twice is harmless.
+ */
+async function post(url, headers, body) {
+  const controller = new AbortController();
+  let timer;
+  try {
+    return await new Promise((resolve, reject) => {
+      const deadline = AbortSignal.timeout(opts.timeoutMs);
+      deadline.addEventListener('abort', () => reject(deadline.reason), { once: true });
+      const send = (wait) => {
+        fetchImpl(url, { method: 'POST', headers, body, signal: controller.signal })
+          .then(async (res) => resolve({ ok: res.ok, status: res.status, text: await res.text() })).catch(reject);
+        timer = setTimeout(send, wait, wait * 2);
+      };
+      send(opts.hedgeMs);
+    });
+  } finally {
+    clearTimeout(timer);
+    controller.abort();
+  }
 }
 
 /** Deliver everything after sub.delivered_seq. Returns a result summary. */
@@ -80,22 +112,17 @@ async function deliverTo(sub) {
     const body = JSON.stringify({ source: 'ant-registrar', subscription: sub.name, after: cursor, headSeq, events });
     let res;
     try {
-      res = await fetchImpl(sub.endpoint_url, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          [sig.SUBSCRIPTION_HEADER]: sub.name,
-          [sig.SIGNATURE_HEADER]: sig.sign(secret, sig.PURPOSE_PUSH, body),
-        },
-        body,
-        signal: AbortSignal.timeout(opts.timeoutMs),
-      });
+      res = await post(sub.endpoint_url, {
+        'content-type': 'application/json',
+        [sig.SUBSCRIPTION_HEADER]: sub.name,
+        [sig.SIGNATURE_HEADER]: sig.sign(secret, sig.PURPOSE_PUSH, body),
+      }, body);
     } catch (e) {
       return recordFailure(sub, e && e.name === 'TimeoutError' ? 'TIMEOUT' : 'UNREACHABLE');
     }
     if (!res.ok) return recordFailure(sub, `HTTP_${res.status}`);
     let ack;
-    try { ack = Number((await res.json()).appliedThroughSeq); } catch { ack = NaN; }
+    try { ack = Number(JSON.parse(res.text).appliedThroughSeq); } catch { ack = NaN; }
     const last = events[events.length - 1].seq;
     // An ack may exceed this batch (the resolver also pulls) but never the head.
     if (!Number.isSafeInteger(ack) || ack < 0 || ack > headSeq) return recordFailure(sub, 'ACK_INVALID');
@@ -120,34 +147,31 @@ async function deliverDue() {
       WHERE status = 'active' AND (next_attempt_at IS NULL OR next_attempt_at <= NOW(3))
       ORDER BY id`,
   );
-  const results = [];
-  for (const sub of subs) {
-    if (Number(sub.delivered_seq) >= head) continue;
-    try {
-      results.push(await deliverTo(sub));
-    } catch (e) {
-      results.push({ subscription: sub.name, ok: false, error: e.code || 'DELIVERY_ERROR' });
-    }
-  }
-  return results;
+  const due = subs.filter((sub) => Number(sub.delivered_seq) < head);
+  return (await Promise.all(due.map(deliverAlone))).filter(Boolean);
 }
 
-/** Coalesced pass: concurrent kicks while a pass runs trigger one more pass. */
+/** One delivery at a time per subscription; an event arriving meanwhile is sent right after. */
+async function deliverAlone(sub) {
+  if (busy.has(sub.id)) { busy.set(sub.id, true); return null; }
+  busy.set(sub.id, false);
+  let result;
+  try {
+    result = await deliverTo(sub);
+  } catch (e) {
+    result = { subscription: sub.name, ok: false, error: e.code || 'DELIVERY_ERROR' };
+  }
+  const again = busy.get(sub.id);
+  busy.delete(sub.id);
+  if (again && result.ok) runPass();
+  return result;
+}
+
+/** Passes may overlap: a resolver that hangs must not delay the others. */
 function runPass() {
-  if (running) { again = true; return running; }
-  running = (async () => {
-    try {
-      do {
-        again = false;
-        try { await deliverDue(); } catch (e) {
-          console.error(`[lifecycle-notifier] pass failed: ${e.code || e.message}`);
-        }
-      } while (again);
-    } finally {
-      running = null;
-    }
-  })();
-  return running;
+  const pass = deliverDue().catch((e) => { console.error(`[lifecycle-notifier] pass failed: ${e.code || e.message}`); }).finally(() => { passes.delete(pass); });
+  passes.add(pass);
+  return pass;
 }
 
 /** Called after a lifecycle change commits. No-op unless start() ran. */
@@ -169,7 +193,7 @@ async function stop() {
   started = false;
   if (timer) clearInterval(timer);
   timer = null;
-  if (running) await running;
+  await idle();
 }
 
 function configure(overrides = {}) {
@@ -178,6 +202,6 @@ function configure(overrides = {}) {
   if (f) fetchImpl = f;
 }
 
-function idle() { return running || Promise.resolve(); }
+async function idle() { while (passes.size) await Promise.all(passes); }
 
 module.exports = { kick, start, stop, configure, deliverDue, runPass, idle, backoffMs, defaults };

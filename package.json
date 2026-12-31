@@ -13,6 +13,7 @@
     "key:list": "node scripts/registrar-key.js --list",
     "key:revoke": "node scripts/registrar-key.js --revoke",
     "principal": "node scripts/principal.js",
+    "ledger": "node scripts/ledger.js",
     "subscriber": "node scripts/lifecycle-subscriber.js",
     "mvrs:validate": "node scripts/mvrs.js validate",
     "mvrs:fields": "node scripts/mvrs.js fields",

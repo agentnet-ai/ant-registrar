@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:agentnet:mvrs:0.1:fi-payment-status",
+  "title": "MVRS v0.1 FI payment status",
+  "description": "The FI's signed answer to 'what happened to this payment?', asked by paymentId. It is the only thing that settles an uncertain submission. not_received means the FI has no submission with this paymentId; whoever submits again uses the same paymentId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["mvrsVersion", "recordType", "environment", "statusId", "paymentId", "fi", "transactionDigest", "status", "asOf"],
+  "properties": {
+    "mvrsVersion": {"$ref": "urn:agentnet:mvrs:0.1:common#/$defs/mvrsVersion", "x-mvrs": {"presence": "required", "issuer": "financial-institution"}},
+    "recordType": {"const": "fi-payment-status", "x-mvrs": {"presence": "required", "issuer": "financial-institution"}},
+    "environment": {"$ref": "urn:agentnet:mvrs:0.1:common#/$defs/environment", "x-mvrs": {"presence": "required", "issuer": "financial-institution"}},
+    "statusId": {"$ref": "urn:agentnet:mvrs:0.1:common#/$defs/uuid", "x-mvrs": {"presence": "required", "issuer": "financial-institution"}},
+    "paymentId": {"type": "string", "pattern": "^anpay1_[A-Za-z0-9_-]{43}$", "x-mvrs": {"presence": "required", "issuer": "financial-institution"}},
+    "fi": {"$ref": "urn:agentnet:mvrs:0.1:common#/$defs/partyRef", "x-mvrs": {"presence": "required", "issuer": "financial-institution"}},
+    "transactionDigest": {"$ref": "urn:agentnet:mvrs:0.1:common#/$defs/digest", "x-mvrs": {"presence": "required", "issuer": "financial-institution"}},
+    "status": {"enum": ["received", "rejected", "not_received"], "x-mvrs": {"presence": "required", "issuer": "financial-institution"}},
+    "statusRef": {"$ref": "urn:agentnet:mvrs:0.1:common#/$defs/externalRef", "description": "The FI's or rail's own reference of the submission.", "x-mvrs": {"presence": "conditional", "condition": "status is received or rejected", "issuer": "financial-institution"}},
+    "asOf": {"$ref": "urn:agentnet:mvrs:0.1:common#/$defs/timestamp", "description": "When the FI looked.", "x-mvrs": {"presence": "required", "issuer": "financial-institution"}}
+  },
+  "allOf": [{"if": {"properties": {"status": {"enum": ["received", "rejected"]}}, "required": ["status"]}, "then": {"required": ["statusRef"]}}]
+}

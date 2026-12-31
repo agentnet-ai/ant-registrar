@@ -116,6 +116,13 @@ so that earlier records stay valid, but **required for verification**:
 `authority`). Optional and covered by the digest when present:
 `beneficiaryAccountRef`, `merchantCategoryCode`, `country`.
 
+### FI authorization (ANR-007)
+
+`fi-authorization-request`, `fi-authorization-decision` and `fi-payment-status`
+are separate signed records, defined in `docs/FI_AUTHORIZATION_CONTRACT.md`.
+`replay.ledgerId` must be the ledger the Registrar assigned to the agent
+(`docs/LEDGER_GOVERNANCE.md`).
+
 ## Acme Purchasing POC (synthetic)
 
 `mvrs/v0.1/fixtures/acme-poc/` holds the full set. Its README explains how the

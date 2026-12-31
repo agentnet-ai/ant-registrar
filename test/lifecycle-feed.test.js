@@ -125,6 +125,18 @@ test('feed read is authenticated: unknown, disabled, unsigned, wrong, expired or
   assert.equal((await pull()).status, 401, 'disabled');
 });
 
+test('the answer is signed for this very request', async () => {
+  await issue();
+  const asked = sig.sign(SECRET, sig.PURPOSE_FEED, sig.feedMessage(SUB, '0', '500'));
+  const url = `${h.base}/v1/lifecycle/events?after=0&limit=500`;
+  const res = await fetch(url, { headers: { [sig.SUBSCRIPTION_HEADER]: SUB, [sig.SIGNATURE_HEADER]: asked } });
+  const body = await res.text();
+  const ok = (request, text) => sig.verify(SECRET, 'lifecycle-feed-response', `${request}:${text}`, res.headers.get(sig.SIGNATURE_HEADER)).ok;
+  assert.ok(ok(asked, body));
+  assert.ok(!ok(asked, `${body} `));
+  assert.ok(!ok(`${asked}0`, body), 'not an answer to another request');
+});
+
 test('feed read rejects malformed paging and an unset secret', async () => {
   const bad = await h.call('GET', '/v1/lifecycle/events?after=-1', { headers: { [sig.SUBSCRIPTION_HEADER]: SUB } });
   assert.equal(bad.status, 400);

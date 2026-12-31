@@ -56,6 +56,54 @@ Generated from the schemas by `npm run mvrs:fields`; `test/mvrs.test.js` fails i
 | `riskIntelligence` | optional | risk-intelligence | yes |
 | `status` | required | agentnet |  |
 
+## MVRS v0.1 FI authorization decision
+
+| Field | Presence | Issued by | External |
+|---|---|---|---|
+| `decisionId` | required | financial-institution | yes |
+| `paymentId` | required | financial-institution | yes |
+| `fi` | required | financial-institution | yes |
+| `requestDigest` | required | financial-institution | yes |
+| `transactionDigest` | required | financial-institution | yes |
+| `sequence` | required | financial-institution | yes |
+| `decision` | required | financial-institution | yes |
+| `decisionRef` | required | financial-institution | yes |
+| `policyRef` | required | financial-institution | yes |
+| `riskEvidenceRefs` | optional | financial-institution | yes |
+| `decidedAt` | required | financial-institution | yes |
+| `validUntil` | conditional: decision is approve | financial-institution | yes |
+
+## MVRS v0.1 FI authorization request
+
+| Field | Presence | Issued by | External |
+|---|---|---|---|
+| `paymentId` | required | agentnet |  |
+| `fi` | required | financial-institution | yes |
+| `principalId` | required | registrar |  |
+| `agentId` | required | registrar |  |
+| `nodeId` | required | registrar |  |
+| `scope` | required | agentnet |  |
+| `executionCapsule` | required | agent |  |
+| `transactionDigest` | required | agent |  |
+| `verification` | required | agentnet |  |
+| `evidence` | required | agentnet |  |
+| `permissionRef` | required | financial-institution | yes |
+| `riskIntelligence` | optional | risk-intelligence | yes |
+| `decisionRequired` | required | agentnet |  |
+| `issuedAt` | required | agentnet |  |
+
+## MVRS v0.1 FI payment status
+
+| Field | Presence | Issued by | External |
+|---|---|---|---|
+| `statusId` | required | financial-institution | yes |
+| `paymentId` | required | financial-institution | yes |
+| `fi` | required | financial-institution | yes |
+| `transactionDigest` | required | financial-institution | yes |
+| `status` | required | financial-institution | yes |
+| `statusRef` | conditional: status is received or rejected | financial-institution | yes |
+| `asOf` | required | financial-institution | yes |
+
 ## MVRS v0.1 FI permission reference
 
 | Field | Presence | Issued by | External |

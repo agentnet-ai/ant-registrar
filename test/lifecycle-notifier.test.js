@@ -108,6 +108,41 @@ test('unreachable and hung resolvers are recorded as UNREACHABLE / TIMEOUT', asy
   assert.equal(sub().attempts, 2);
 });
 
+test('a resolver that hangs does not delay the others, also for events that follow', async () => {
+  const slow = await startStubResolver();
+  slow.mode = 'hang';
+  try {
+    h.fake.state.lifecycle_subscriptions.length = 0;
+    h.fake.addSubscription({ name: 'resolver-slow', endpoint_url: slow.url, secret_ref: 'LIFECYCLE_SECRET_TEST' });
+    h.fake.addSubscription({ name: 'resolver-test', endpoint_url: stub.url, secret_ref: 'LIFECYCLE_SECRET_TEST' });
+    notifier.start({ timeoutMs: 1500 });
+    const id = await issue();
+    const t = Date.now();
+    for (const [state, seq] of [['Inactive', 2], ['Active', 3], ['Revoked', 4]]) {
+      await move(id, state);
+      while (stub.applied < seq && Date.now() - t < 1400) await new Promise((r) => setTimeout(r, 5));
+    }
+    assert.equal(stub.applied, 4);
+    assert.ok(Date.now() - t < 1000, `${Date.now() - t} ms`);
+  } finally { await slow.close(); }
+});
+
+test('a push into a dead connection is sent again; a failed one is retried when due, not at the next interval', async () => {
+  let calls = 0;
+  const waitFor = async (seq, ms) => { const t = Date.now(); while (stub.applied < seq && Date.now() - t < ms) await new Promise((r) => setTimeout(r, 5)); return stub.applied >= seq; };
+  notifier.start({ timeoutMs: 5000, hedgeMs: 50, baseBackoffMs: 100, intervalMs: 60000, fetch: (url, o) => { calls += 1; return calls === 1 ? new Promise(() => {}) : fetch(url, o); } });
+  try {
+    const id = await issue();
+    assert.ok(await waitFor(1, 1000));
+    assert.equal(calls, 2);
+    stub.mode = 'fail';
+    await move(id, 'Inactive');
+    await new Promise((r) => setTimeout(r, 30));
+    stub.mode = 'ack';
+    assert.ok(await waitFor(2, 1000));
+  } finally { notifier.configure({ fetch: (...a) => fetch(...a), hedgeMs: 500, baseBackoffMs: 1000 }); }
+});
+
 test('a missing secret is never sent around: SECRET_UNAVAILABLE, nothing delivered', async () => {
   await issue();
   delete process.env.LIFECYCLE_SECRET_TEST;

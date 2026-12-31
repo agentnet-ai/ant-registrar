@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### ANR-007 — ledger governance and FI authorization contract
+
+- The Registrar assigns each agent its one execution ledger, versioned, audited and
+  published on the lifecycle feed (`docs/LEDGER_GOVERNANCE.md`; `npm run ledger`).
+  Migration 010.
+- **Behavior change:** an agent no longer chooses its ledger. Existing agents have
+  none until an operator runs `--assign-unassigned`.
+- MVRS: `fi-authorization-request`, `fi-authorization-decision` and
+  `fi-payment-status`, with a payment identity that is stable across capsules
+  (`docs/FI_AUTHORIZATION_CONTRACT.md`). Synthetic use only.
+- Feed answers are signed, bound to the request. Pushes go to all subscribers
+  independently.
+- The migration backup check also requires the dump to be complete.
+- **Deploy:** migration 010 and this code; then the resolvers; then register a
+  ledger and assign.
+
 ### ANR-006R — global execution replay protection
 
 - MVRS: `replay.ledgerId` names the one execution ledger that may consume an

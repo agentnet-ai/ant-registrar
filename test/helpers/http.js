@@ -38,6 +38,7 @@ async function startRegistrar() {
   }
 
   return {
+    base,
     fake, call, keyA, keyB,
     close: () => new Promise((r) => server.close(r)).then(() => db.setPool(null)),
   };
