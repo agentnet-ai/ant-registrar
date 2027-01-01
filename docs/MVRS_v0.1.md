@@ -58,7 +58,13 @@ The field-by-field classification is in **`mvrs/v0.1/FIELDS.md`**.
 | `fi-permission` | AgentNet's copy of what the FI permitted. | FI-issued permission and instrument references (tokenized, never a PAN). Restrictions are the ceiling a scope may narrow and never widen. Optional FI risk-policy reference. `liabilityHolder: financial-institution`. |
 | `consent-disclosure` | Evidence that a representative accepted a specific disclosure. | Disclosure document, version and digest. Consent scope. Method. Evidence reference. |
 | `scope-capsule` | What the representative approved the agent to do. | Per-transaction and daily-aggregate limits. Purposes, optional counterparty allowlist and validity window. Approval provenance: who approved, method, when, evidence, and an FI acknowledgement (conditional on `signed_attestation`). Versioned: v≥2 requires `supersedes`. `contentDigest` covers everything except `contentDigest` and `status`. |
-| `execution-authorization-capsule` (EAC) | One signed request to execute one transaction, plus the FI's response. | Binds to one scope version and digest. `transactionDigest` binds the transaction. `replay`: nonce of ≥128 bits, `singleUse: true`, `ttlSeconds` ≤ 300, and `ledgerId`, the one execution ledger that may consume it (required for verification). Agent signature with a registered execution key. FI decision; `authorizationRef` and `decidedAt` are conditional on a decision. `stepUp` is conditional on `stepUpRequired`. Optional network and risk profiles. |
+| `execution-authorization-capsule` (EAC) | **The agent's signed payment request:** one signed request to execute one transaction, plus the FI's response. | Binds to one scope version and digest. `transactionDigest` binds the transaction. `replay`: nonce of ≥128 bits, `singleUse: true`, `ttlSeconds` ≤ 300, and `ledgerId`, the one execution ledger that may consume it (required for verification). Agent signature with a registered execution key. FI decision; `authorizationRef` and `decidedAt` are conditional on a decision. `stepUp` is conditional on `stepUpRequired`. Optional network and risk profiles. |
+
+**What the EAC is.** To anyone outside AgentNet, call it the **agent's signed payment
+request**. It asks; it is not FI payment approval, and neither is AgentNet registration.
+The technical names (`execution-authorization-capsule`, `eacId`) are unchanged. "Capsule"
+in them is a name: the EAC is a transaction message, not a Capsule as ANS Core v2.0
+defines one, and no ANS conformance is claimed for it.
 
 Profiles, embedded in an EAC:
 

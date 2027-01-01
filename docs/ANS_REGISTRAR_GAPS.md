@@ -34,7 +34,7 @@ Legend: **Met** = implemented and tested · **Partial** · **Gap** = not impleme
 | 11.5 / 11.7 | Registrar compliance claims and signaling | Gap | No `/conformance` endpoint. The resolver has one to model from. |
 | — | Principal / agent registration | Partial | Synthetic data only (ANR-005, `docs/REGISTRATION_CONTRACT.md`). Verification references are recorded, not checked. Approval keys can be revoked (ANR-006), not added. |
 | — | Scope Capsules | Partial | Built and checked here; published and resolved by ant-resolver-public (`docs/SCOPE_PUBLICATION.md` there). Synthetic data only. |
-| — | Execution Capsules | Partial | Verification and single use in ant-resolver-public (ANR-006), synthetic data only. The FI's decision is outside AgentNet. |
+| — | Execution Capsules (the agent's signed payment request) | Partial | Not an ANS requirement and not a Capsule as ANS defines one; no ANS conformance is claimed. Verification and single use in ant-resolver-public (ANR-006), synthetic data only. The FI's decision is outside AgentNet. |
 | — | Authenticated Registrar identity communications | **Gap (production gate)** | Feed, issuance and the agent binding (ANR-005, signed both ways) are authenticated. Identity API reads (nodes and owners) are neither authenticated nor signed. Required before production: HTTPS, response authenticity (mTLS or signed responses), caller authentication, fail closed. See `docs/OWNER_IDENTITY_DECISION.md`. |
 | — | Payment / economic integrations | **Deferred** | §8.10 forbids mandating them anyway. |
 

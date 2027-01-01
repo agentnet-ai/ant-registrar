@@ -1,6 +1,6 @@
 # Execution ledger governance (ANR-007)
 
-An Execution Capsule is consumed once, in the **execution ledger** it names. Which
+An Execution Capsule (the agent's signed payment request) is consumed once, in the **execution ledger** it names. Which
 ledger may consume an agent's capsules is decided by the Registrar, not by the
 agent: each agent has at most one current ledger.
 

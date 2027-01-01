@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Documentation — what the Execution Authorization Capsule is called
+
+- Externally it is the agent's signed payment request. Technical names, schemas and the
+  API are unchanged.
+
 ### ANR-007A — ledger assignment only for eligible agents
 
 - `npm run ledger -- --assign-unassigned` and `--assign-agent` refuse agents whose Node

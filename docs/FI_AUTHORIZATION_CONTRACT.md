@@ -8,6 +8,9 @@ AgentNet establishes who is asking and with what delegated authority. **Only the
 approves, pends or declines.** AgentNet holds no key that could sign a decision, has
 no function that creates one, and treats silence as "not obtained".
 
+The Execution Capsule named below (MVRS `execution-authorization-capsule`) is the
+**agent's signed payment request**. It is not an approval.
+
 ## Records
 
 Schemas in `mvrs/v0.1/schemas`, functions in `src/mvrs/fiAuthorization.js`. Each is
